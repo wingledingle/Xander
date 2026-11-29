@@ -25,6 +25,8 @@ import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class AppUsage(val packageName: String, val label: String, val code: Long, val data: Long, val cache: Long) { val total get() = code + data + cache }
+
 data class AppInfo(
     val packageName: String,
     val label: String,
@@ -61,7 +63,7 @@ class AppRepository @Inject constructor(
             val total = stats?.let { s ->
                 runCatching {
                     val st = s.queryStatsForPackage(StorageManager.UUID_DEFAULT, p.packageName, Process.myUserHandle())
-                    st.appBytes + st.dataBytes + st.cacheBytes
+                    st.appBytes + st.dataBytes // dataBytes already includes the cache
                 }.getOrNull()
             }
             AppInfo(
@@ -88,11 +90,21 @@ class AppRepository @Inject constructor(
         return mode == android.app.AppOpsManager.MODE_ALLOWED
     }
 
-    /** All installed apps' code, data and cache for this user in one query (needs usage access), or null. */
-    fun allAppsBytes(): Long? = if (Build.VERSION.SDK_INT < 26 || !hasUsageAccess()) null else runCatching {
-        val s = context.getSystemService(StorageStatsManager::class.java).queryStatsForUser(StorageManager.UUID_DEFAULT, Process.myUserHandle())
-        s.appBytes + s.dataBytes
-    }.getOrNull()
+    /**
+     * What each installed app takes on the data partition (needs usage access), biggest first. Summed per app like
+     * Settings > Storage does: the per-user total also counts shared files and came out larger than the used space.
+     * An un-updated system app's code lives on the system partition, so only its data counts here.
+     */
+    suspend fun appUsage(): List<AppUsage>? = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < 26 || !hasUsageAccess()) return@withContext null
+        val s = context.getSystemService(StorageStatsManager::class.java)
+        val pkgs = if (Build.VERSION.SDK_INT >= 33) pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0)) else @Suppress("DEPRECATION") pm.getInstalledApplications(0)
+        pkgs.mapNotNull { ai ->
+            val st = runCatching { s.queryStatsForPackage(StorageManager.UUID_DEFAULT, ai.packageName, Process.myUserHandle()) }.getOrNull() ?: return@mapNotNull null
+            val code = if (ai.sourceDir?.startsWith("/data/") == true) st.appBytes else 0L
+            AppUsage(ai.packageName, ai.loadLabel(pm).toString(), code, st.dataBytes - st.cacheBytes, st.cacheBytes)
+        }.sortedByDescending { it.total }
+    }
 
     /** Space Android itself takes outside the user data partition (the "System" figure in Settings > Storage). */
     fun systemBytes(dataPartitionTotal: Long): Long = if (Build.VERSION.SDK_INT < 26 || dataPartitionTotal <= 0) 0 else runCatching {

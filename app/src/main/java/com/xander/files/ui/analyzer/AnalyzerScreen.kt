@@ -110,8 +110,30 @@ class AnalyzerViewModel @Inject constructor(
             if (runCatching { shizuku.isAvailable() }.getOrDefault(false)) runCatching { shizuku.exec(cmd) }
             else if (rootMode.value && runCatching { rootFs.isAvailable() }.getOrDefault(false)) runCatching { com.topjohnwu.superuser.Shell.cmd(cmd).exec() }
         }
-        appBytes.value = apps.allAppsBytes() ?: if (apps.hasUsageAccess()) runCatching { apps.list().sumOf { it.totalSize ?: it.apkSize } }.getOrNull() else null
-        result.value?.takeIf { it.root.path == storage.primaryRoot }?.let { systemBytes.value = apps.systemBytes(it.volumeTotal) }
+        systemBytes.value = apps.systemBytes(storage.space(storage.primaryRoot).first)
+        val usage = apps.appUsage()
+        appUsage.value = usage.orEmpty()
+        appBytes.value = usage?.sumOf { it.total }
+    }
+
+    /** Every app's size, biggest first (empty until usage access is allowed). */
+    val appUsage = MutableStateFlow<List<com.xander.files.data.apps.AppUsage>>(emptyList())
+    val cacheMessage = MutableStateFlow<String?>(null)
+    fun appInfoIntent(pkg: String) = apps.appInfoIntent(pkg)
+
+    /** Asks Android to empty every app's cache (as `adb shell pm trim-caches` does) and reports what was really freed. */
+    fun clearAllCaches() = viewModelScope.launch(Dispatchers.IO) {
+        val before = storage.space(storage.primaryRoot).second
+        val cmd = "pm trim-caches 999G"
+        val out = when {
+            runCatching { shizuku.isAvailable() }.getOrDefault(false) -> runCatching { shizuku.exec(cmd) }.getOrElse { it.message ?: "" }
+            rootMode.value && runCatching { rootFs.isAvailable() }.getOrDefault(false) -> runCatching { com.topjohnwu.superuser.Shell.cmd(cmd).exec().out.joinToString("\n") }.getOrElse { it.message ?: "" }
+            else -> { cacheMessage.value = "needs_shizuku"; return@launch }
+        }
+        kotlinx.coroutines.delay(1500)
+        val freed = storage.space(storage.primaryRoot).second - before
+        cacheMessage.value = if (freed > 0) "freed:$freed" else "none:${out.trim().take(200)}"
+        loadAppBytes()
     }
     fun unlockShizuku() = viewModelScope.launch { shizuku.requestPermission() }
     fun unlockRoot() = viewModelScope.launch { if (rootFs.requestRoot()) { settings.update { it.copy(rootMode = true) }; scan() } }
@@ -258,6 +280,7 @@ fun AnalyzerScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Analy
 @Composable
 private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel) {
     val appBytes by vm.appBytes.collectAsStateWithLifecycle()
+    val usage by vm.appUsage.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
         // Where the phone's "used" space goes. Files alone never add up to it: apps, blocked folders and the system are invisible to a file scan.
@@ -280,7 +303,12 @@ private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel) {
                 }
                 if (sys > 0) SpaceRow(stringResource(R.string.an_part_system), sys)
                 SpaceRow(stringResource(if (!primary) R.string.an_part_rest_card else if (apps != null) R.string.an_part_rest else R.string.an_part_rest_unmeasured), (used - sys - files - (apps ?: 0)).coerceAtLeast(0))
-                if (r.unreadable.isNotEmpty()) {
+                // Folders inside an app's own Android/data that even Shizuku's shell may not open: their bytes are
+                // already in that app's size above, so nothing is missing from the totals.
+                val appPrivate = apps != null && r.unreadable.isNotEmpty() && r.unreadable.all { it.first.path.contains("/Android/data/") || it.first.path.contains("/Android/obb/") }
+                if (appPrivate) Text(stringResource(R.string.an_app_private, r.unreadable.size), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                else if (r.unreadable.isNotEmpty()) {
                     Text(stringResource(R.string.an_blocked, r.unreadable.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                     // The actual folders and why, not an example.
                     r.unreadable.take(5).forEach { (p, why) ->
@@ -291,6 +319,38 @@ private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel) {
                         TextButton(onClick = vm::unlockShizuku) { Text(stringResource(R.string.use_shizuku)) }
                         TextButton(onClick = vm::unlockRoot) { Text(stringResource(R.string.use_root)) }
                         TextButton(onClick = vm::scan) { Text(stringResource(R.string.rescan)) }
+                    }
+                }
+            }
+        }
+        // Apps' private storage (/data/data, /data/app) can't be browsed without root, Shizuku included: show where it
+        // goes per app instead, with a way in (the app's storage page) and a one-tap cache clear.
+        if (r.root.path == vm.primaryRoot) {
+            if (usage.isNotEmpty()) {
+                item {
+                    val msg by vm.cacheMessage.collectAsStateWithLifecycle()
+                    Column(Modifier.padding(bottom = 4.dp)) {
+                        Text(stringResource(R.string.an_biggest_apps), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.an_biggest_apps_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val caches = usage.sumOf { it.cache }
+                        Button(onClick = vm::clearAllCaches, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.an_clear_caches, Format.size(caches))) }
+                        msg?.let { m ->
+                            Text(when {
+                                m == "needs_shizuku" -> stringResource(R.string.an_clear_caches_needs)
+                                m.startsWith("freed:") -> stringResource(R.string.an_clear_caches_done, Format.size(m.removePrefix("freed:").toLong()))
+                                else -> stringResource(R.string.an_clear_caches_none, m.removePrefix("none:"))
+                            }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+                items(usage.take(15), key = { "app:" + it.packageName }) { a ->
+                    Row(Modifier.fillMaxWidth().clickable { runCatching { ctx.startActivity(vm.appInfoIntent(a.packageName)) } }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.an_app_parts, Format.size(a.code), Format.size(a.data), Format.size(a.cache)), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(Format.size(a.total), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }

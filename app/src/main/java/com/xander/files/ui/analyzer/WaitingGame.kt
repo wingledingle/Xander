@@ -1,9 +1,11 @@
 package com.xander.files.ui.analyzer
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,47 +19,43 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xander.files.R
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.random.Random
 
-/** What the butler has to clear. Sizes are in dp; [lift] is the gap under a flying one. */
-private enum class Thing(val w: Float, val h: Float) {
-    TEAPOT(24f, 20f), SUITCASE(36f, 26f), CACTUS(20f, 42f), CRATES(26f, 26f), CRATES_TALL(26f, 50f),
-    ROBOT_VACUUM(34f, 11f), GULL_LOW(28f, 14f), GULL_HIGH(28f, 14f),
+/** One sprite pixel, in dp. */
+private const val PX = 2.5f
+
+/** What the butler has to clear; [lift] (dp) is the gap under a flying one. */
+private enum class Thing(val frames: List<Array<String>>) {
+    TEAPOT(listOf(TEAPOT_S)), SUITCASE(listOf(SUITCASE_S)), CACTUS(listOf(CACTUS_S)), CRATES(listOf(CRATE_S)), CRATES_TALL(listOf(CRATE_S)),
+    VACUUM(listOf(VACUUM_S)), GULL_LOW(listOf(GULL_A_S, GULL_B_S)), GULL_HIGH(listOf(GULL_A_S, GULL_B_S));
+    val stack get() = if (this == CRATES_TALL) 2 else 1
+    val w get() = frames[0].maxOf { it.length } * PX
+    val h get() = frames[0].size * PX * stack
 }
 
 private class Obstacle(var x: Float, val thing: Thing, val lift: Float)
 
-private val FUR = Color(0xFFD9893B)
-private val FUR_LIGHT = Color(0xFFF6DDB8)
-private val COAT = Color(0xFF22232B)
-private val SHIRT = Color(0xFFFAFAFA)
-private val BOW = Color(0xFFC62828)
-private val SILVER = Color(0xFFB8BEC7)
-private val INK = Color(0xFF15161A)
+private val SKY = Color(0xFFA8D8F0); private val SKY_LOW = Color(0xFFC8E8F6); private val HILL = Color(0xFF8CC48A); private val HILL_DARK = Color(0xFF6FAE6D)
+private val GRASS = Color(0xFF5DA84E); private val DIRT = Color(0xFFB07B45); private val DIRT_DARK = Color(0xFF8A5C30); private val CLOUD = Color(0xFFFFFFFF)
 
 /**
- * A little runner to play while storage is scanned: a dingo butler, tray in paw, jumps over teapots, suitcases,
- * cacti, crates and robot vacuums, and keeps his head down under high-flying gulls. Tap to hop, hold to jump higher.
+ * A pixel-art runner to play while storage is scanned: a chibi dingo butler, tray in paw, hops over teapots,
+ * suitcases, cacti, crates and robot vacuums and keeps his head down under high gulls. Tap to hop, hold to jump
+ * higher. The timer shows how long the scan has kept you waiting.
  */
 @Composable
 fun WaitingGame(modifier: Modifier = Modifier) {
     val prefs = LocalContext.current.getSharedPreferences("waiting_game", 0)
-    val colors = MaterialTheme.colorScheme
+    val openedAt = remember { System.currentTimeMillis() }
     var score by remember { mutableIntStateOf(0) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
     var over by remember { mutableStateOf(false) }
@@ -69,7 +67,7 @@ fun WaitingGame(modifier: Modifier = Modifier) {
     fun restart() { s.obstacles.clear(); s.y = 0f; s.vy = 0f; s.dist = 0f; s.spawn = 0f; score = 0; over = false; started = true }
     fun press() {
         s.held = true
-        when { over -> restart(); !started -> { started = true; s.vy = 640f * s.unit }; s.y == 0f -> s.vy = 640f * s.unit }
+        when { over -> restart(); !started -> { started = true; s.vy = 660f * s.unit }; s.y == 0f -> s.vy = 660f * s.unit }
     }
     fun release() { s.held = false; if (s.vy > 260f * s.unit) s.vy = 260f * s.unit } // let go early = small hop
 
@@ -80,149 +78,219 @@ fun WaitingGame(modifier: Modifier = Modifier) {
             last = now; frame = now
             if (!started || over) return@withFrameNanos
             val u = s.unit
-            val speed = (250f + score * 1.1f).coerceAtMost(600f) * u
+            val speed = (240f + score * 1.1f).coerceAtMost(580f) * u
             val gravity = if (s.held && s.vy > 0) 1500f else 2300f
             s.vy -= gravity * u * dt; s.y = (s.y + s.vy * dt).coerceAtLeast(0f); if (s.y == 0f && s.vy < 0) s.vy = 0f
             s.run += speed * dt
             s.obstacles.forEach { it.x -= speed * dt }
-            s.obstacles.removeAll { it.x < -60f * u }
+            s.obstacles.removeAll { it.x < -80f * u }
             s.spawn -= speed * dt
             if (s.spawn <= 0f) {
                 val pool = if (score < 15) Thing.entries.filter { it != Thing.CRATES_TALL && it != Thing.GULL_HIGH } else Thing.entries
                 val t = pool[Random.nextInt(pool.size)]
-                val lift = when (t) { Thing.GULL_LOW -> 26f + Random.nextInt(18); Thing.GULL_HIGH -> 64f + Random.nextInt(10); else -> 0f }
+                val lift = when (t) { Thing.GULL_LOW -> 20f + Random.nextInt(14); Thing.GULL_HIGH -> 64f + Random.nextInt(8); else -> 0f }
                 s.obstacles += Obstacle(s.w + 30f * u, t, lift)
-                // Never closer than one full jump apart, so every gap can be cleared.
-                s.spawn = speed * (0.72f + Random.nextFloat() * 0.9f)
+                s.spawn = speed * (0.75f + Random.nextFloat() * 0.9f) // never closer than one full jump
             }
             s.dist += speed * dt; score = (s.dist / (40f * u)).toInt()
-            // Hit box: the dingo's body and head, a little smaller than drawn so near misses count as misses.
-            val left = 54f * u; val right = 86f * u; val bottom = s.y; val top = s.y + 40f * u
-            if (s.obstacles.any { o -> o.x < right && o.x + o.thing.w * u > left && bottom < (o.lift + o.thing.h) * u && top > o.lift * u }) {
+            // Hit box: body and head, a little inside the drawn outline so near misses count as misses.
+            val left = (24f + 3 * PX) * u; val right = (24f + 15 * PX) * u; val bottom = s.y; val top = s.y + 20 * PX * u
+            if (s.obstacles.any { o -> o.x + PX * u < right && o.x + (o.thing.w - PX) * u > left && bottom < (o.lift + o.thing.h - PX) * u && top > (o.lift + PX) * u }) {
                 over = true
                 if (score > best) { best = score; prefs.edit().putInt("best", best).apply() }
             }
         }
     }
 
-    Box(modifier.pointerInput(Unit) { detectTapGestures(onPress = { press(); tryAwaitRelease(); release() }) }) {
+    Box(modifier.background(SKY).pointerInput(Unit) { detectTapGestures(onPress = { press(); tryAwaitRelease(); release() }) }) {
         Canvas(Modifier.matchParentSize()) {
             frame // read so every frame redraws
             s.w = size.width; s.unit = density
-            val u = density
-            val ground = size.height * 0.78f
-            // Far hills and clouds drift slower than the ground.
-            val hill = colors.surfaceVariant
-            for (i in -1..4) {
-                val hx = i * 180f * u - (s.run * 0.15f) % (180f * u)
-                drawOval(hill, Offset(hx, ground - 46f * u), Size(220f * u, 92f * u))
-            }
+            val u = density; val p = PX * u
+            val ground = (size.height * 0.8f / p).toInt() * p
+            drawRect(SKY_LOW, Offset(0f, ground - 70f * u), Size(size.width, 70f * u))
+            // Pixel clouds and hills drift slower than the ground.
             for (i in -1..3) {
-                val cx = i * 240f * u - (s.run * 0.06f) % (240f * u) + 60f * u
-                val cy = ground - 150f * u + (i % 2) * 24f * u
-                drawOval(colors.surface.copy(alpha = 0.9f), Offset(cx, cy), Size(54f * u, 18f * u))
-                drawOval(colors.surface.copy(alpha = 0.9f), Offset(cx + 14f * u, cy - 9f * u), Size(30f * u, 20f * u))
+                val cx = ((i * 230f * u - (s.run * 0.06f) % (230f * u) + 40f * u) / p).toInt() * p
+                val cy = ground - 150f * u + (i and 1) * 28f * u
+                drawRect(CLOUD, Offset(cx, cy), Size(16 * p, 3 * p)); drawRect(CLOUD, Offset(cx + 3 * p, cy - 2 * p), Size(7 * p, 2 * p))
             }
-            drawRect(colors.surfaceContainerHighest, Offset(0f, ground), Size(size.width, size.height - ground))
-            drawLine(colors.outline, Offset(0f, ground), Offset(size.width, ground), 2f * u)
-            for (i in 0..(size.width / (34f * u)).toInt() + 1) {
-                val dx = i * 34f * u - s.run % (34f * u)
-                drawLine(colors.outlineVariant, Offset(dx, ground + 10f * u), Offset(dx + 10f * u, ground + 10f * u), 2f * u)
+            for (i in -1..5) {
+                val hx = ((i * 150f * u - (s.run * 0.2f) % (150f * u)) / p).toInt() * p
+                for (step in 0 until 8) drawRect(if (step == 7) HILL_DARK else HILL, Offset(hx + step * 3 * p, ground - (8 - kotlin.math.abs(step - 4)) * 2 * p), Size(3 * p, (8 - kotlin.math.abs(step - 4)) * 2 * p))
             }
-            for (o in s.obstacles) drawThing(o, ground, u, s.run, colors.primary)
-            drawButler(50f * u, ground - s.y, u, if (s.y > 0f) null else s.run / (16f * u))
+            drawRect(GRASS, Offset(0f, ground), Size(size.width, 2 * p))
+            drawRect(DIRT, Offset(0f, ground + 2 * p), Size(size.width, size.height - ground))
+            for (i in 0..(size.width / (12 * p)).toInt() + 1) {
+                val dx = ((i * 12 * p - s.run % (12 * p)) / p).toInt() * p
+                drawRect(DIRT_DARK, Offset(dx, ground + 5 * p), Size(2 * p, p)); drawRect(DIRT_DARK, Offset(dx + 6 * p, ground + 9 * p), Size(p, p))
+            }
+            for (o in s.obstacles) {
+                val spr = o.thing.frames[if (o.thing.frames.size > 1) ((s.run / (24f * u)).toInt() and 1) else 0]
+                val x = (o.x / p).toInt() * p
+                for (k in 0 until o.thing.stack) sprite(spr, x, ground - o.lift * u - (k + 1) * spr.size * p, p)
+            }
+            val legs = when { s.y > 0f -> JUMP_S; ((s.run / (22f * u)).toInt() and 1) == 0 -> RUN_A_S; else -> RUN_B_S }
+            val bx = 24f * u; val top = ((ground - s.y) / p).toInt() * p - (HEAD_S.size + BODY_S.size + legs.size) * p
+            sprite(HEAD_S, bx, top, p); sprite(BODY_S, bx, top + HEAD_S.size * p, p); sprite(legs, bx, top + (HEAD_S.size + BODY_S.size) * p, p)
         }
-        Text("$score  ·  ${stringResource(R.string.game_best, best)}", style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp))
-        if (!started || over) Text(stringResource(if (over) R.string.game_over else R.string.game_start), style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp, start = 16.dp, end = 16.dp))
+        val wasted = ((System.currentTimeMillis() - openedAt) / 1000).also { frame }
+        Text(stringResource(R.string.game_time_wasted, wasted / 60, wasted % 60), style = MaterialTheme.typography.labelLarge, color = Color(0xFF1B1A1F),
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).background(Color.White.copy(alpha = 0.75f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+        Text("$score  ·  ${stringResource(R.string.game_best, best)}", style = MaterialTheme.typography.labelLarge, color = Color(0xFF1B1A1F),
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(Color.White.copy(alpha = 0.75f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+        if (!started || over) Text(stringResource(if (over) R.string.game_over else R.string.game_start), style = MaterialTheme.typography.titleMedium, color = Color(0xFF1B1A1F),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 16.dp, end = 16.dp).background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(8.dp)).padding(12.dp))
     }
 }
 
-private fun tri(a: Offset, b: Offset, c: Offset) = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }
-
-/** The dingo butler, feet at ([x], [base]). [stride] animates the legs; null while in the air (legs tucked). */
-private fun DrawScope.drawButler(x: Float, base: Float, u: Float, stride: Float?) {
-    fun p(dx: Float, dy: Float) = Offset(x + dx * u, base - dy * u)
-    val swing = stride?.let { sin(it * PI.toFloat()) * 5f } ?: 0f
-    // Bushy tail with a pale tip.
-    drawOval(FUR, p(-10f, 33f), Size(18f * u, 9f * u))
-    drawOval(FUR_LIGHT, p(-12f, 32f), Size(7f * u, 6f * u))
-    // Legs: far pair darker, near pair in front.
-    val tuck = if (stride == null) 5f else 0f
-    fun leg(hipX: Float, dx: Float, c: Color) = drawLine(c, p(hipX, 15f), p(hipX + dx, tuck), 4.5f * u, StrokeCap.Round)
-    leg(9f, -swing, FUR.copy(red = 0.7f)); leg(27f, swing, FUR.copy(red = 0.7f))
-    leg(12f, swing, FUR); leg(30f, -swing, FUR)
-    // Tailcoat with its two tails flapping behind.
-    drawPath(tri(p(4f, 20f), p(-6f, 9f + swing * 0.4f), p(12f, 17f)), COAT)
-    drawRoundRect(COAT, p(2f, 31f), Size(32f * u, 16f * u), CornerRadius(8f * u))
-    drawOval(SHIRT, p(23f, 32f), Size(10f * u, 13f * u))
-    drawPath(tri(p(25f, 31f), p(25f, 27f), p(28.5f, 29f)), BOW); drawPath(tri(p(32f, 31f), p(32f, 27f), p(28.5f, 29f)), BOW)
-    // Head: ears, face, pale muzzle, nose and eye.
-    drawPath(tri(p(25f, 44f), p(27f, 55f), p(31.5f, 45f)), FUR)
-    drawPath(tri(p(30f, 45f), p(34f, 55f), p(36.5f, 44f)), FUR)
-    drawPath(tri(p(31.5f, 46f), p(33.8f, 52.5f), p(35.3f, 45.5f)), FUR_LIGHT)
-    drawOval(FUR, p(23f, 47f), Size(17f * u, 15f * u))
-    drawRoundRect(FUR_LIGHT, p(34f, 41f), Size(12f * u, 7f * u), CornerRadius(3.5f * u))
-    drawCircle(INK, 2.2f * u, p(45.5f, 38.5f))
-    drawCircle(INK, 1.7f * u, p(33f, 42f))
-    // Arm in a white glove, carrying a silver tray with a cloche.
-    drawLine(COAT, p(26f, 24f), p(38f, 28f), 4f * u, StrokeCap.Round)
-    drawCircle(SHIRT, 2.6f * u, p(39f, 28.5f))
-    drawLine(SILVER, p(32f, 31f), p(50f, 31f), 2.2f * u, StrokeCap.Round)
-    drawArc(SILVER, 180f, 180f, true, p(35f, 39f), Size(12f * u, 16f * u))
-    drawCircle(SILVER, 1.4f * u, p(41f, 39.5f))
+/** Draws a character-grid sprite with its top-left at ([x], [y]), [p] px per sprite pixel. */
+private fun DrawScope.sprite(rows: Array<String>, x: Float, y: Float, p: Float) {
+    for ((j, row) in rows.withIndex()) for ((i, c) in row.withIndex()) PALETTE[c]?.let { drawRect(it, Offset(x + i * p, y + j * p), Size(p + 0.5f, p + 0.5f)) }
 }
 
-private fun DrawScope.drawThing(o: Obstacle, ground: Float, u: Float, run: Float, accent: Color) {
-    val w = o.thing.w * u; val h = o.thing.h * u
-    val x = o.x; val bottom = ground - o.lift * u; val top = bottom - h
-    when (o.thing) {
-        Thing.TEAPOT -> {
-            drawOval(accent, Offset(x + 3f * u, top + 5f * u), Size(w - 6f * u, h - 5f * u))
-            drawLine(accent, Offset(x + w - 5f * u, bottom - 9f * u), Offset(x + w, top + 3f * u), 3f * u, StrokeCap.Round)
-            drawArc(accent, 90f, 180f, false, Offset(x - 1f * u, top + 8f * u), Size(8f * u, 9f * u), style = Stroke(2.5f * u))
-            drawCircle(accent, 2.5f * u, Offset(x + w / 2, top + 4f * u))
-        }
-        Thing.SUITCASE -> {
-            drawRoundRect(Color(0xFF8D5A2B), Offset(x, top + 5f * u), Size(w, h - 5f * u), CornerRadius(4f * u))
-            drawRoundRect(Color(0xFF5D3A1A), Offset(x + w * 0.35f, top), Size(w * 0.3f, 6f * u), CornerRadius(2f * u), style = Stroke(2.5f * u))
-            drawLine(Color(0xFFE0B25A), Offset(x + w * 0.25f, top + 5f * u), Offset(x + w * 0.25f, bottom), 3f * u)
-            drawLine(Color(0xFFE0B25A), Offset(x + w * 0.75f, top + 5f * u), Offset(x + w * 0.75f, bottom), 3f * u)
-        }
-        Thing.CACTUS -> {
-            val pot = Color(0xFFC0623A); val green = Color(0xFF3E8E41)
-            drawRect(pot, Offset(x + 2f * u, bottom - 11f * u), Size(w - 4f * u, 11f * u))
-            drawRect(pot, Offset(x, bottom - 13f * u), Size(w, 3f * u))
-            drawRoundRect(green, Offset(x + w * 0.32f, top), Size(w * 0.36f, h - 12f * u), CornerRadius(4f * u))
-            drawRoundRect(green, Offset(x + 1f * u, top + 10f * u), Size(5f * u, 12f * u), CornerRadius(2.5f * u))
-            drawRoundRect(green, Offset(x + w - 6f * u, top + 6f * u), Size(5f * u, 12f * u), CornerRadius(2.5f * u))
-        }
-        Thing.CRATES, Thing.CRATES_TALL -> {
-            val wood = Color(0xFFB07B45); val dark = Color(0xFF7A5128)
-            var y = bottom
-            while (y > top + 1f) {
-                val ch = minOf(w, y - top)
-                drawRect(wood, Offset(x, y - ch), Size(w, ch))
-                drawRect(dark, Offset(x, y - ch), Size(w, ch), style = Stroke(2f * u))
-                drawLine(dark, Offset(x, y - ch), Offset(x + w, y), 2f * u); drawLine(dark, Offset(x + w, y - ch), Offset(x, y), 2f * u)
-                y -= ch
-            }
-        }
-        Thing.ROBOT_VACUUM -> {
-            drawOval(Color(0xFF3A3D45), Offset(x, top), Size(w, h))
-            drawOval(Color(0xFF5A5E68), Offset(x + 3f * u, top), Size(w - 6f * u, h - 4f * u))
-            drawCircle(if ((run / (30f * u)).toInt() % 2 == 0) Color(0xFF4CAF50) else Color(0xFF2E7D32), 2f * u, Offset(x + w / 2, top + 3f * u))
-        }
-        Thing.GULL_LOW, Thing.GULL_HIGH -> {
-            val flap = sin(run / (9f * u)) * 6f * u
-            val body = Color(0xFFECEFF1); val wing = Color(0xFF90A4AE)
-            drawPath(tri(Offset(x + 8f * u, top + 6f * u), Offset(x + 16f * u, top + 6f * u), Offset(x + 10f * u, top - 2f * u + flap)), wing)
-            drawOval(body, Offset(x + 2f * u, top + 4f * u), Size(w - 6f * u, h - 6f * u))
-            drawCircle(body, 4f * u, Offset(x + 4f * u, top + 6f * u))
-            drawPath(tri(Offset(x, top + 6f * u), Offset(x - 5f * u, top + 7.5f * u), Offset(x, top + 8f * u)), Color(0xFFFFB300))
-            drawCircle(INK, 1f * u, Offset(x + 3f * u, top + 5f * u))
-            drawPath(tri(Offset(x + 10f * u, top + 7f * u), Offset(x + 20f * u, top + 7f * u), Offset(x + 16f * u, top + 1f * u - flap)), wing)
-        }
-    }
-}
+// Generated from the sprite grids (one character = one pixel, '.' = transparent).
+private val PALETTE = mapOf(
+    'o' to Color(0xFF1B1A1F),
+    'f' to Color(0xFFD9893B),
+    'd' to Color(0xFFB06423),
+    'l' to Color(0xFFF6DDB8),
+    'k' to Color(0xFF2A2B35),
+    'g' to Color(0xFF4E5262),
+    'w' to Color(0xFFFAFAFA),
+    'r' to Color(0xFFC62828),
+    's' to Color(0xFFC9CED6),
+    'S' to Color(0xFF969CA6),
+    'n' to Color(0xFF141418),
+    'e' to Color(0xFF141418),
+    'h' to Color(0xFFFFFFFF),
+    't' to Color(0xFF3BA7A0),
+    'T' to Color(0xFF237873),
+    'b' to Color(0xFF8D5A2B),
+    'B' to Color(0xFF5D3A1A),
+    'y' to Color(0xFFE0B25A),
+    'c' to Color(0xFF3E8E41),
+    'C' to Color(0xFF28642D),
+    'p' to Color(0xFFC0623A),
+    'P' to Color(0xFF8C4123),
+    'x' to Color(0xFFB07B45),
+    'X' to Color(0xFF7A5128),
+    'v' to Color(0xFF464A52),
+    'V' to Color(0xFF6E7480),
+    'q' to Color(0xFF4CAF50),
+    'u' to Color(0xFFECEFF1),
+    'U' to Color(0xFF90A4AE),
+    'a' to Color(0xFFFFB300),
+)
+private val HEAD_S = arrayOf(
+    "..o.......o...........",
+    ".ofo.....ofo..........",
+    ".oflo...oflo..........",
+    ".offfoooofffo.........",
+    "offffffffffffo........",
+    "offffffffffffo........",
+    "offffffffhefffoooo....",
+    "offffffffeeffffffffo..",
+    "offffffffffffffffffno.",
+    "offffffllllllllllloo..",
+    ".offfflllllllllloo....",
+    "..offflllllllloo..oo..",
+    "...oooooooooooo..osso.",
+)
+private val BODY_S = arrayOf(
+    "....okkwrrwkko..ossso.",
+    "...okkkwwwwkkko.ssssss",
+    "..fokkkwwwwkkkwwoSSSS.",
+    ".flokkkwwwwkkkko......",
+    "..ffokkkwwkkkko.......",
+    "....okkkkkkkkko.......",
+)
+private val RUN_A_S = arrayOf(
+    "....oggo..oggo........",
+    "...oggo....oggo.......",
+    "..onnno....onnno......",
+)
+private val RUN_B_S = arrayOf(
+    ".....oggoggo..........",
+    ".....oggoggo..........",
+    ".....onnoonno.........",
+)
+private val JUMP_S = arrayOf(
+    "....oggggggo..........",
+    "...onnno.onnno........",
+    "......................",
+)
+private val TEAPOT_S = arrayOf(
+    ".....oo.....",
+    "....oTTo....",
+    "..oottttoo..",
+    "o.otttttto.o",
+    "oootttttttoo",
+    "o.ottTtttto.",
+    "..otttttto..",
+    "...oooooo...",
+)
+private val SUITCASE_S = arrayOf(
+    "....oooo....",
+    "....o..o....",
+    "oooooooooooo",
+    "obbybbbbybbo",
+    "obbybbbbybbo",
+    "oBByBBBByBBo",
+    "obbybbbbybbo",
+    "oooooooooooo",
+)
+private val CACTUS_S = arrayOf(
+    "...oo...",
+    "..occo..",
+    "o.occo..",
+    "cooccooo",
+    "ccoccocc",
+    ".ooccoo.",
+    "...cco..",
+    "..occo..",
+    "..occo..",
+    "oooooooo",
+    "opppppPo",
+    ".oppppo.",
+    ".oPPPPo.",
+    "..oooo..",
+)
+private val CRATE_S = arrayOf(
+    "oooooooooo",
+    "oxxxxxxxXo",
+    "oXxxxxxXxo",
+    "oxXxxxXxxo",
+    "oxxXxXxxxo",
+    "oxxxXxxxxo",
+    "oxxXxXxxxo",
+    "oxXxxxXxxo",
+    "oXxxxxxXxo",
+    "oooooooooo",
+)
+private val VACUUM_S = arrayOf(
+    "...oooooooo...",
+    ".ooVVVVqVVVoo.",
+    "ovvvvvvvvvvvvo",
+    ".oooooooooooo.",
+)
+private val GULL_A_S = arrayOf(
+    "......oo......",
+    ".....oUUo.....",
+    "....oUUUo.....",
+    "..oooUUUooo...",
+    "aaoeuuuuuuuoo.",
+    ".oouuuuuuuuuuo",
+    "...ooooooooo..",
+    "..............",
+)
+private val GULL_B_S = arrayOf(
+    "..............",
+    "..............",
+    "..............",
+    "..ooooooooo...",
+    "aaoeuuuuuuuoo.",
+    ".oouuuUUUuuuuo",
+    "...ooUUUoooo..",
+    ".....oUUo.....",
+)
