@@ -22,6 +22,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Button
@@ -256,7 +257,7 @@ fun AnalyzerScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Analy
                 AnalyzerTab.entries.forEach { t -> Tab(tab == t, { tab = t; vm.clear() }, text = { Text(stringResource(t.label)) }) }
             }
             when (tab) {
-                AnalyzerTab.OVERVIEW -> Overview(res, vm)
+                AnalyzerTab.OVERVIEW -> Overview(res, vm, onOpenFolder)
                 AnalyzerTab.ALL -> AllFiles(res, sel, vm, onOpenFolder)
                 AnalyzerTab.UNREADABLE -> Unreadable(res, onOpenFolder)
                 AnalyzerTab.LARGE -> FileList(res.largest, sel, vm, onOpenFolder)
@@ -278,7 +279,7 @@ fun AnalyzerScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Analy
 }
 
 @Composable
-private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel) {
+private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel, onOpenFolder: (FsPath) -> Unit) {
     val appBytes by vm.appBytes.collectAsStateWithLifecycle()
     val usage by vm.appUsage.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -351,6 +352,11 @@ private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(Format.size(a.total), style = MaterialTheme.typography.titleSmall)
+                        // The app's own folder (Android/data/<package>), opened through Shizuku/root where needed.
+                        val own = r.root.child("Android").child("data").child(a.packageName)
+                        if (r.folderTree.containsKey(own)) IconButton(onClick = { onOpenFolder(own) }) {
+                            Icon(androidx.compose.material.icons.Icons.Filled.FolderOpen, stringResource(R.string.open_containing_folder))
+                        }
                     }
                 }
             }
