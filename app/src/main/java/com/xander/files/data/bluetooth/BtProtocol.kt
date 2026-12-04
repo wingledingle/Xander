@@ -1,5 +1,7 @@
 package com.xander.files.data.bluetooth
 
+import com.xander.files.L
+import com.xander.files.R
 import kotlinx.coroutines.runBlocking
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -25,18 +27,18 @@ object BtProtocol {
             runBlocking { f.open() }.use { src ->
                 val buf = ByteArray(32 * 1024); var left = f.size
                 while (left > 0) {
-                    val n = src.read(buf, 0, minOf(buf.size.toLong(), left).toInt()); if (n < 0) throw IOException("File shrank while sending")
+                    val n = src.read(buf, 0, minOf(buf.size.toLong(), left).toInt()); if (n < 0) throw IOException(L.s(R.string.m_bt_shrank))
                     o.write(buf, 0, n); left -= n; done += n; progress(f.name, done, total)
                 }
             }
             o.flush()
-            if (i.read() != 0x06) throw IOException("Receiver rejected ${f.name}")
+            if (i.read() != 0x06) throw IOException(L.s(R.string.m_bt_rejected, f.name))
         }
     }
 
     fun receive(input: InputStream, out: OutputStream, dir: File, progress: (String, Long, Long) -> Unit): List<File> {
         val i = DataInputStream(input.buffered(32 * 1024))
-        if (i.readInt() != MAGIC) throw IOException("Not a Xander transfer")
+        if (i.readInt() != MAGIC) throw IOException(L.s(R.string.m_bt_not_xander))
         i.readInt()
         val count = i.readInt()
         val total = i.readLong()
@@ -48,7 +50,7 @@ object BtProtocol {
             val target = unique(dir, name)
             target.outputStream().buffered(64 * 1024).use { o ->
                 val buf = ByteArray(32 * 1024); var left = size
-                while (left > 0) { val n = i.read(buf, 0, minOf(buf.size.toLong(), left).toInt()); if (n < 0) throw IOException("Connection lost"); o.write(buf, 0, n); left -= n; done += n; progress(name, done, total) }
+                while (left > 0) { val n = i.read(buf, 0, minOf(buf.size.toLong(), left).toInt()); if (n < 0) throw IOException(L.s(R.string.m_conn_lost)); o.write(buf, 0, n); left -= n; done += n; progress(name, done, total) }
             }
             saved += target
             out.write(0x06); out.flush()

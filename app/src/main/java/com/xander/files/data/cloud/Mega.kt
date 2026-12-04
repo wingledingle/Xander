@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.cloud.MegaCrypto.b64
 import com.xander.files.data.cloud.MegaCrypto.fromA32
 import com.xander.files.data.cloud.MegaCrypto.toA32
@@ -155,7 +157,7 @@ class Mega(private val http: OkHttpClient, private val accountId: String, privat
         val url = res.str("g") ?: throw FsException.Generic("MEGA download unavailable")
         val start = offset - offset % 16
         val r = withContext(Dispatchers.IO) { http.newCall(Request.Builder().url(if (start > 0) "$url/$start-" else url).build()).execute() }
-        if (!r.isSuccessful) { r.close(); throw if (r.code == 509) FsException.Generic("MEGA transfer quota exceeded") else FsException.Generic("Download failed (${r.code})") }
+        if (!r.isSuccessful) { r.close(); throw if (r.code == 509) FsException.Generic("MEGA transfer quota exceeded") else FsException.Generic(L.s(R.string.m_download_failed_code, r.code)) }
         val cipher = MegaCrypto.ctr(MegaCrypto.fileKey(k), intArrayOf(k[4], k[5]), start)
         val decrypted = CipherInputStream(r.body!!.byteStream(), cipher)
         var skip = offset - start
@@ -192,7 +194,7 @@ class Mega(private val http: OkHttpClient, private val accountId: String, privat
             val buf = ByteArray(chunk)
             var n = 0
             while (n < chunk) { val r = source.read(buf, n, chunk - n); if (r < 0) break; n += r }
-            if (n < chunk) throw FsException.Generic("Upload source ended early")
+            if (n < chunk) throw FsException.Generic(L.s(R.string.m_upload_ended))
             val mac = MegaCrypto.chunkMac(key, nonce, buf, n)
             for (i in 0 until 16) fileMac[i] = (fileMac[i].toInt() xor mac[i].toInt()).toByte()
             fileMac = MegaCrypto.aesEcb(key, fileMac, true)
@@ -279,14 +281,14 @@ class Mega(private val http: OkHttpClient, private val accountId: String, privat
         private const val API = "https://g.api.mega.co.nz/cs"
 
         fun error(code: Int): FsException = when (code) {
-            -9 -> FsException.Generic("Not found on MEGA")
+            -9 -> FsException.Generic(L.s(R.string.m_mega_not_found))
             -11 -> FsException.PermissionDenied(null)
             -15, -16 -> FsException.AuthRequired("mega")
             -17 -> FsException.OutOfSpace()
             -18 -> FsException.Generic("MEGA resource temporarily unavailable")
             -26 -> FsException.Generic("MEGA two-factor authentication is not supported here")
             -2 -> FsException.Generic("MEGA rejected the request")
-            -14 -> FsException.Generic("Wrong email or password")
+            -14 -> FsException.Generic(L.s(R.string.m_wrong_email_pw))
             else -> FsException.Generic("MEGA error $code")
         }
 

@@ -1,5 +1,6 @@
 package com.xander.files.ui.apps
 
+import com.xander.files.L
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -118,7 +119,7 @@ class AppsViewModel @Inject constructor(
     fun backup(apps: List<AppInfo>) = viewModelScope.launch {
         var ok = 0
         for (a in apps) runCatching { repo.backup(a, backupDir) }.onSuccess { ok++ }.onFailure { events.send("${a.label}: ${it.message}") }
-        events.send("Backed up $ok app(s) to ${backupDir.path}")
+        events.send(L.s(R.string.m_backed_up, ok, backupDir.path))
         clear()
     }
 
@@ -126,7 +127,7 @@ class AppsViewModel @Inject constructor(
     fun nextUninstall(): String? = uninstallQueue.value.firstOrNull()?.also { uninstallQueue.value = uninstallQueue.value.drop(1) }
 
     fun share(a: AppInfo) = viewModelScope.launch { runCatching { events.send(repo.shareIntent(a)) }.onFailure { events.send(it.message ?: "") } }
-    fun launch(a: AppInfo) = viewModelScope.launch { repo.launchIntent(a.packageName)?.let { events.send(it) } ?: events.send("This app has no launcher screen") }
+    fun launch(a: AppInfo) = viewModelScope.launch { repo.launchIntent(a.packageName)?.let { events.send(it) } ?: events.send(L.s(R.string.m_no_launcher)) }
     fun info(a: AppInfo) = viewModelScope.launch { events.send(repo.appInfoIntent(a.packageName)) }
     fun store(a: AppInfo) = viewModelScope.launch { events.send(repo.playStoreIntent(a.packageName)) }
     fun requestUsageAccess() = viewModelScope.launch { events.send(repo.usageAccessIntent()) }

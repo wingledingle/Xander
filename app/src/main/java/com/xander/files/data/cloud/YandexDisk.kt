@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.xander.files.data.net.ClosingInputStream
@@ -61,7 +63,7 @@ class YandexDisk(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http,
     override suspend fun openInput(path: FsPath, offset: Long): InputStream {
         val href = call({ url(url("/resources/download", "path" to disk(path))) }, path).json().str("href")!!
         val r = http.newCall(Request.Builder().url(href).apply { if (offset > 0) header("Range", "bytes=$offset-") }.build()).execute()
-        if (!r.isSuccessful) { r.close(); throw FsException.Generic("Download failed (${r.code})") }
+        if (!r.isSuccessful) { r.close(); throw FsException.Generic(L.s(R.string.m_download_failed_code, r.code)) }
         val s = r.body!!.byteStream()
         if (offset > 0 && r.code == 200) s.skip(offset)
         return ClosingInputStream(s) { r.close() }
@@ -77,7 +79,7 @@ class YandexDisk(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http,
                 override fun writeTo(sink: BufferedSink) { sink.writeAll(input.source()) }
             }
             http.newCall(Request.Builder().url(href).put(body).build()).execute().use { r ->
-                if (!r.isSuccessful) throw FsException.Generic("Upload failed (${r.code})")
+                if (!r.isSuccessful) throw FsException.Generic(L.s(R.string.m_upload_failed_code, r.code))
             }
         }
     }
@@ -89,7 +91,7 @@ class YandexDisk(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http,
         repeat(300) {
             val st = call({ url(href) }).json().str("status")
             if (st == "success") return
-            if (st == "failed") throw FsException.Generic("Operation failed")
+            if (st == "failed") throw FsException.Generic(L.s(R.string.m_op_failed))
             delay(1000)
         }
     }

@@ -1,5 +1,6 @@
 package com.xander.files.ui.viewers
 
+import com.xander.files.L
 import androidx.compose.foundation.layout.navigationBarsPadding
 import android.annotation.SuppressLint
 import android.webkit.WebResourceRequest
@@ -97,7 +98,7 @@ class BookViewModel @Inject constructor(
                     parts.getOrNull(2)?.toIntOrNull()?.let { fontSize.value = it }
                     parts.getOrNull(3)?.let { t -> ReaderTheme.entries.firstOrNull { it.name == t }?.let { theme.value = it } }
                 }
-            } catch (e: Exception) { error.value = e.message ?: "Cannot open this book" }
+            } catch (e: Exception) { error.value = e.message ?: L.s(R.string.m_cant_open_book) }
         }
     }
 

@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.xander.files.data.net.ClosingInputStream
@@ -180,7 +182,7 @@ class GoogleDrive(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http
             url(initUrl)
             method(if (existing != null) "PATCH" else "POST", jsonBody(metadata))
             if (size >= 0) header("X-Upload-Content-Length", size.toString())
-        }, path).use { it.header("Location") } ?: throw FsException.Generic("Drive did not return an upload session")
+        }, path).use { it.header("Location") } ?: throw FsException.Generic(L.s(R.string.m_drive_no_session))
         return StreamingUpload(path.name) { input -> uploadChunks(session, input, size, path) }
     }
 
@@ -198,7 +200,7 @@ class GoogleDrive(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http
             val req = Request.Builder().url(session).put(buf.copyOf(n).toRequestBody("application/octet-stream".toMediaType()))
                 .header("Content-Range", range).build()
             http.newCall(req).execute().use { r ->
-                if (r.code !in listOf(200, 201, 308)) throw FsException.Generic("Upload failed (${r.code})")
+                if (r.code !in listOf(200, 201, 308)) throw FsException.Generic(L.s(R.string.m_upload_failed_code, r.code))
             }
             offset += n
             if (last) break

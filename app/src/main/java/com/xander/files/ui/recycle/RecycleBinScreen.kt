@@ -1,5 +1,6 @@
 package com.xander.files.ui.recycle
 
+import com.xander.files.L
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,7 +70,7 @@ class RecycleBinViewModel @Inject constructor(
 
     fun restoreSelected() = viewModelScope.launch {
         val ids = selection.value.toList().ifEmpty { return@launch }
-        transfers.enqueue(TransferRequest(TransferType.RESTORE, emptyList(), null, "Restoring ${ids.size} item(s)", TransferOptions(recycleIds = ids)))
+        transfers.enqueue(TransferRequest(TransferType.RESTORE, emptyList(), null, L.s(R.string.m_restoring_n, ids.size), TransferOptions(recycleIds = ids)))
         selection.value = emptySet()
     }
 

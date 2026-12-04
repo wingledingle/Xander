@@ -1,5 +1,7 @@
 package com.xander.files.data.books
 
+import com.xander.files.L
+import com.xander.files.R
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
@@ -15,7 +17,7 @@ data class Book(val title: String, val author: String?, val chapters: List<Chapt
 object BookParser {
 
     fun epub(file: File): Book = ZipFile(file).use { zip ->
-        val container = zip.getEntry("META-INF/container.xml") ?: error("Not an EPUB")
+        val container = zip.getEntry("META-INF/container.xml") ?: error(L.s(R.string.m_not_epub))
         val opfPath = parse(zip.getInputStream(container).readBytes()) { p -> if (p.name == "rootfile") p.getAttributeValue(null, "full-path") else null }.firstOrNull()
             ?: error("EPUB has no package document")
         val base = opfPath.substringBeforeLast('/', "")
@@ -79,11 +81,11 @@ object BookParser {
             // No headings: split into ~20k character sections at paragraph breaks.
             val out = ArrayList<Chapter>(); var sb = StringBuilder(); var n = 1
             for (l in lines) { sb.append(l).append('\n'); if (sb.length > 20_000 && l.isBlank()) { out += Chapter("Part ${n++}", null, sb.toString()); sb = StringBuilder() } }
-            if (sb.isNotBlank()) out += Chapter("Part $n", null, sb.toString())
+            if (sb.isNotBlank()) out += Chapter(L.s(R.string.m_part, n), null, sb.toString())
             out
         } else {
             val out = ArrayList<Chapter>()
-            if (starts.first() > 0) out += Chapter("Start", null, lines.subList(0, starts.first()).joinToString("\n"))
+            if (starts.first() > 0) out += Chapter(L.s(R.string.m_start), null, lines.subList(0, starts.first()).joinToString("\n"))
             starts.forEachIndexed { i, s -> val e = starts.getOrElse(i + 1) { lines.size }; out += Chapter(lines[s].trim(), null, lines.subList(s, e).joinToString("\n")) }
             out
         }

@@ -1,5 +1,6 @@
 package com.xander.files.ui.ops
 
+import com.xander.files.L
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,8 +77,8 @@ object BatchRename {
     /** Returns an error message if the result would collide or produce invalid names. */
     fun validate(result: List<Pair<FileEntry, String>>, existing: Set<String>): String? {
         val names = result.map { it.second }
-        if (names.any { it.isBlank() || it == "." || it == ".." }) return "Some names would be empty"
-        if (names.toSet().size != names.size) return "Some new names are identical"
+        if (names.any { it.isBlank() || it == "." || it == ".." }) return L.s(R.string.m_names_empty)
+        if (names.toSet().size != names.size) return L.s(R.string.m_names_same)
         val renamedFrom = result.map { it.first.name }.toSet()
         if (names.any { it in existing && it !in renamedFrom }) return "A file with one of these names already exists"
         return null

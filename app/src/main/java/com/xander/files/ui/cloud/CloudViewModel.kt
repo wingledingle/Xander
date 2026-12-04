@@ -1,5 +1,7 @@
 package com.xander.files.ui.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -67,7 +69,7 @@ class CloudViewModel @Inject constructor(
             CloudService.GOOGLE_DRIVE -> runCatching {
                 val r = GoogleDriveAuth.authorize(context, null)
                 if (r.hasResolution()) events.send(CloudEvent.LaunchSender(r.pendingIntent!!.intentSender)) else finishGoogle(r.accessToken)
-            }.onFailure { events.send(CloudEvent.Message(it.message ?: "Google sign-in failed")) }
+            }.onFailure { events.send(CloudEvent.Message(it.message ?: L.s(R.string.m_google_failed))) }
             CloudService.DROPBOX, CloudService.ONEDRIVE, CloudService.BOX, CloudService.YANDEX ->
                 events.send(CloudEvent.LaunchIntent(oauth.intent(OAuthConfigs.of(service)!!), service))
             else -> Unit // MEGA / Nextcloud use dialogs
@@ -76,11 +78,11 @@ class CloudViewModel @Inject constructor(
 
     fun onGoogleResult(activity: Activity, data: Intent?) = viewModelScope.launch {
         runCatching { finishGoogle(GoogleDriveAuth.resultFromIntent(activity, data).accessToken) }
-            .onFailure { events.send(CloudEvent.Message(it.message ?: "Google sign-in failed")) }
+            .onFailure { events.send(CloudEvent.Message(it.message ?: L.s(R.string.m_google_failed))) }
     }
 
     private suspend fun finishGoogle(token: String?) {
-        if (token == null) { events.send(CloudEvent.Message("Google sign-in was cancelled")); return }
+        if (token == null) { events.send(CloudEvent.Message(L.s(R.string.m_google_cancelled))); return }
         busy.value = true
         try {
             val (name, email) = GoogleDrive.userInfo(HttpClients.shared, token)
@@ -133,7 +135,7 @@ class CloudViewModel @Inject constructor(
                 val (srv, login, appPw) = Nextcloud.poll(flow)
                 addNextcloud(srv, login, appPw)
             } catch (e: Exception) {
-                events.send(CloudEvent.Message(e.message ?: "Nextcloud sign-in failed"))
+                events.send(CloudEvent.Message(e.message ?: L.s(R.string.m_nextcloud_failed)))
             } finally { busy.value = false }
         }
     }
@@ -141,7 +143,7 @@ class CloudViewModel @Inject constructor(
     fun signInNextcloudManual(server: String, user: String, appPassword: String) = viewModelScope.launch {
         busy.value = true
         try { addNextcloud(Nextcloud.normalize(server), user, appPassword) }
-        catch (e: Exception) { events.send(CloudEvent.Message(e.message ?: "Nextcloud sign-in failed")) }
+        catch (e: Exception) { events.send(CloudEvent.Message(e.message ?: L.s(R.string.m_nextcloud_failed))) }
         finally { busy.value = false }
     }
 

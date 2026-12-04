@@ -1,5 +1,7 @@
 package com.xander.files.data.crypto
 
+import com.xander.files.L
+import com.xander.files.R
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
@@ -14,8 +16,8 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-class WrongPasswordException : IOException("Wrong password or damaged file")
-class NotEncryptedException : IOException("Not an encrypted file")
+class WrongPasswordException : IOException(L.s(R.string.m_wrong_pw_damaged))
+class NotEncryptedException : IOException(L.s(R.string.m_not_encrypted))
 
 /**
  * Streaming file encryption: AES-256-GCM over 1 MiB chunks, key from PBKDF2-HMAC-SHA256.

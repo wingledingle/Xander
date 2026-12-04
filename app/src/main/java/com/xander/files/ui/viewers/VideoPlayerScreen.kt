@@ -1,5 +1,6 @@
 package com.xander.files.ui.viewers
 
+import com.xander.files.L
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
@@ -132,7 +133,7 @@ class VideoPlayerViewModel @Inject constructor(
         val e = playlist.value.firstOrNull { it.path == p } ?: FileEntry(p, false)
         viewModelScope.launch {
             if (cast.cast(e, player.currentPosition.coerceAtLeast(0), media.subtitlesFor(p))) player.pause()
-            else error.value = "Cast needs the phone on Wi-Fi"
+            else error.value = L.s(R.string.m_cast_wifi)
         }
     }
 
@@ -156,11 +157,11 @@ class VideoPlayerViewModel @Inject constructor(
 
     fun textTracks(): List<Pair<String, () -> Unit>> {
         val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-        val off = "Off" to { player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build() }
+        val off = L.s(R.string.m_off) to { player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build() }
         return listOf(off) + groups.flatMap { g ->
             (0 until g.length).map { i ->
                 val f = g.getTrackFormat(i)
-                (f.label ?: f.language ?: "Track ${i + 1}") to {
+                (f.label ?: f.language ?: L.s(R.string.m_track, i + 1)) to {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                         .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
                 }
@@ -173,7 +174,7 @@ class VideoPlayerViewModel @Inject constructor(
         return groups.flatMap { g ->
             (0 until g.length).map { i ->
                 val f = g.getTrackFormat(i)
-                listOfNotNull(f.label, f.language, f.sampleMimeType?.substringAfter('/'), f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }).joinToString(" · ").ifEmpty { "Track ${i + 1}" } to {
+                listOfNotNull(f.label, f.language, f.sampleMimeType?.substringAfter('/'), f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }).joinToString(" · ").ifEmpty { L.s(R.string.m_track, i + 1) } to {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
                 }
             }

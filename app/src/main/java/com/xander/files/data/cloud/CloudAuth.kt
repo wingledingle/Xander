@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.accounts.Account
 import android.app.Activity
 import android.content.Context
@@ -85,7 +87,7 @@ class AppAuthFlow(private val context: Context) {
         return suspendCoroutine { cont ->
             val cb = AuthorizationService.TokenResponseCallback { t, e ->
                 if (t?.accessToken != null) cont.resume(CloudCredentials(t.accessToken!!, t.refreshToken.orEmpty(), t.accessTokenExpirationTime ?: (System.currentTimeMillis() + 3_600_000)))
-                else cont.resumeWithException(FsException.Generic(e?.errorDescription ?: "Token exchange failed"))
+                else cont.resumeWithException(FsException.Generic(e?.errorDescription ?: L.s(R.string.m_token_exchange)))
             }
             if (cfg.clientSecret.isNullOrBlank()) service.performTokenRequest(tokenReq, cb)
             else service.performTokenRequest(tokenReq, ClientSecretPost(cfg.clientSecret), cb)
@@ -114,7 +116,7 @@ class OAuthTokenSource(
             HttpClients.shared.newCall(Request.Builder().url(cfg.token).post(form.build()).build()).execute().use { r ->
                 val body = r.body?.string().orEmpty()
                 if (r.code == 400 || r.code == 401) throw FsException.AuthRequired(accountId)
-                if (!r.isSuccessful) throw FsException.NetworkLost(java.io.IOException("Token refresh failed (${r.code})"))
+                if (!r.isSuccessful) throw FsException.NetworkLost(java.io.IOException(L.s(R.string.m_token_refresh, r.code)))
                 cloudJson.parseToJsonElement(body).jsonObject
             }
         }

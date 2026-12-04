@@ -1,5 +1,6 @@
 package com.xander.files.ui.music
 
+import com.xander.files.L
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconToggleButton
@@ -275,7 +276,7 @@ private fun SoundLayers(vm: MusicViewModel) {
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { u ->
             val name = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()
-            vm.mixer.add(u, (name ?: u.lastPathSegment ?: "Sound").substringBeforeLast('.'))
+            vm.mixer.add(u, (name ?: u.lastPathSegment ?: L.s(R.string.m_sound)).substringBeforeLast('.'))
         }
     }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {

@@ -1,5 +1,6 @@
 package com.xander.files.ui.settings
 
+import com.xander.files.L
 import android.content.Intent
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
@@ -100,7 +101,7 @@ class SettingsViewModel @Inject constructor(
     fun clearDefaults() = viewModelScope.launch { opener.clearDefaults(); folderPrefs.clear() }
 }
 
-val Languages = listOf("" to "System default", "en" to "English", "ar" to "العربية", "de" to "Deutsch", "es" to "Español",
+val Languages = listOf("" to L.s(R.string.m_system_default), "en" to "English", "ar" to "العربية", "de" to "Deutsch", "es" to "Español",
     "fr" to "Français", "el" to "Ελληνικά", "it" to "Italiano", "pt" to "Português", "ru" to "Русский")
 
 @Composable

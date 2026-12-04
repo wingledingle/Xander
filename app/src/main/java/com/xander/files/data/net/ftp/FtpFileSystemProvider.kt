@@ -1,5 +1,7 @@
 package com.xander.files.data.net.ftp
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.net.ClosingInputStream
 import com.xander.files.data.net.ConnType
 import com.xander.files.data.net.Connection
@@ -54,7 +56,7 @@ class FtpFileSystemProvider @Inject constructor(private val connections: Connect
         client.setDataTimeout(Duration.ofSeconds(c.options.timeoutSec * 3L))
         client.setControlKeepAliveTimeout(Duration.ofSeconds(30))
         client.connect(c.host, c.port)
-        if (!FTPReply.isPositiveCompletion(client.replyCode)) { client.disconnect(); throw IOException("Server refused connection: ${client.replyString}") }
+        if (!FTPReply.isPositiveCompletion(client.replyCode)) { client.disconnect(); throw IOException(L.s(R.string.m_ftp_refused, client.replyString)) }
         val user = if (c.options.anonymous || c.username.isBlank()) "anonymous" else c.username
         val pass = if (c.options.anonymous || c.username.isBlank()) "guest@" else c.password
         if (!client.login(user, pass)) { val r = client.replyString; client.disconnect(); throw FsException.AuthRequired(c.id, IOException(r)) }
@@ -160,7 +162,7 @@ class FtpFileSystemProvider @Inject constructor(private val connections: Connect
                 override fun close() {
                     s.close()
                     val ok = c.completePendingCommand()
-                    if (ok) release(path.authority, c) else { runCatching { c.disconnect() }; throw IOException("Upload failed: ${c.replyString}") }
+                    if (ok) release(path.authority, c) else { runCatching { c.disconnect() }; throw IOException(L.s(R.string.m_upload_failed_x, c.replyString)) }
                 }
             }
         } catch (e: Exception) { runCatching { c.disconnect() }; throw FsException.wrap(e, path) }

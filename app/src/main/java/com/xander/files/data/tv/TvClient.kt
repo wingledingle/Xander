@@ -1,5 +1,7 @@
 package com.xander.files.data.tv
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.net.ClosingInputStream
 import com.xander.files.data.net.StreamingUpload
 import com.xander.files.data.tv.TvProtocol.map
@@ -37,7 +39,7 @@ class TvClient(val host: String, val port: Int, private val token: String?, priv
             throw when (resp.code) {
                 401 -> FsException.AuthRequired("$host", null)
                 404 -> if (tvPath != null) FsException.NotFound(tvPath) else FsException.Generic(msg.ifEmpty { "Not found" })
-                else -> FsException.Generic(msg.ifEmpty { "TV error ${resp.code}" })
+                else -> FsException.Generic(msg.ifEmpty { L.s(R.string.m_tv_error, resp.code) })
             }
         }
         return resp

@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.db.CloudAccountDao
 import com.xander.files.data.db.CloudAccountEntity
 import com.xander.files.data.security.SecretCipher
@@ -52,7 +54,7 @@ class CloudAccountRepository @Inject constructor(
     val all: Flow<List<CloudAccount>> = dao.observeAll().map { l -> l.map { it.toModel() } }
 
     suspend fun get(id: String): CloudAccount =
-        cache[id] ?: dao.get(id)?.toModel()?.also { cache[id] = it } ?: throw FsException.Generic("Cloud account not found")
+        cache[id] ?: dao.get(id)?.toModel()?.also { cache[id] = it } ?: throw FsException.Generic(L.s(R.string.m_cloud_not_found))
 
     suspend fun add(service: CloudService, displayName: String, email: String, creds: CloudCredentials): CloudAccount {
         // Re-signing into the same account replaces it instead of duplicating.

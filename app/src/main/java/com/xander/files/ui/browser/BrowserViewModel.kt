@@ -1,5 +1,7 @@
 package com.xander.files.ui.browser
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -207,7 +209,7 @@ class BrowserViewModel @Inject constructor(
             } catch (e: FsException.WrongPassword) {
                 raw.update { it.copy(entries = emptyList(), loading = false, error = BrowserError.Password(archiveOf(path), true), title = title) }
             } catch (e: FsException) {
-                raw.update { it.copy(entries = emptyList(), loading = false, error = BrowserError.Message(e.message ?: "Error", e.retryable), title = title) }
+                raw.update { it.copy(entries = emptyList(), loading = false, error = BrowserError.Message(e.message ?: L.s(R.string.m_error), e.retryable), title = title) }
             }
         }
         watchJob?.cancel()
@@ -317,17 +319,17 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch { transfers.enqueue(TransferRequest(type, sources.map { it.toString() }, dest?.toString(), title, options)); clearSelection() }
 
     fun compress(entries: List<FileEntry>, spec: com.xander.files.ui.ops.CompressSpec) = enqueue(
-        TransferType.COMPRESS, entries.map { it.path }, raw.value.path.takeIf { raw.value.writable } ?: entries.first().path.parent, "Compressing ${spec.name}",
+        TransferType.COMPRESS, entries.map { it.path }, raw.value.path.takeIf { raw.value.writable } ?: entries.first().path.parent, L.s(R.string.m_compressing, spec.name),
         TransferOptions(archiveFormat = spec.format.name, archiveName = spec.name, password = spec.password, compressionLevel = spec.level))
 
     fun extractHere(entries: List<FileEntry>) = viewModelScope.launch {
         if (!passwordsReady(entries)) return@launch
-        entries.groupBy { it.path.parent!! }.forEach { (dir, list) -> enqueue(TransferType.EXTRACT, list.map { it.path }, dir, "Extracting ${list.first().name}") }
+        entries.groupBy { it.path.parent!! }.forEach { (dir, list) -> enqueue(TransferType.EXTRACT, list.map { it.path }, dir, L.s(R.string.m_extracting, list.first().name)) }
     }
 
     fun extractTo(entries: List<FileEntry>, dest: FsPath) = viewModelScope.launch {
         if (!passwordsReady(entries)) return@launch
-        enqueue(TransferType.EXTRACT, entries.map { it.path }, dest, "Extracting ${entries.first().name}")
+        enqueue(TransferType.EXTRACT, entries.map { it.path }, dest, L.s(R.string.m_extracting, entries.first().name))
     }
 
     /** Asks for the archive password up front so background extraction doesn't fail half way. */
@@ -342,10 +344,10 @@ class BrowserViewModel @Inject constructor(
     fun copyTo(entries: List<FileEntry>, dest: FsPath, move: Boolean) = transferTo(entries.map { it.path }, dest, move).also { clearSelection() }
 
     fun encrypt(entries: List<FileEntry>, password: String, deleteOriginal: Boolean) = enqueue(
-        TransferType.ENCRYPT, entries.map { it.path }, null, "Encrypting ${entries.size} item(s)", TransferOptions(password = password, deleteOriginal = deleteOriginal))
+        TransferType.ENCRYPT, entries.map { it.path }, null, L.s(R.string.m_encrypting, entries.size), TransferOptions(password = password, deleteOriginal = deleteOriginal))
 
     fun decrypt(entries: List<FileEntry>, password: String, deleteOriginal: Boolean) = enqueue(
-        TransferType.DECRYPT, entries.map { it.path }, null, "Decrypting ${entries.size} item(s)", TransferOptions(password = password, deleteOriginal = deleteOriginal))
+        TransferType.DECRYPT, entries.map { it.path }, null, L.s(R.string.m_decrypting, entries.size), TransferOptions(password = password, deleteOriginal = deleteOriginal))
 
     fun trustHostKey(id: String, fp: String) = viewModelScope.launch { sftp.trustHostKey(id, fp); refresh() }
 
@@ -354,8 +356,8 @@ class BrowserViewModel @Inject constructor(
     fun shareLink(entry: FileEntry, onLink: (String) -> Unit) = viewModelScope.launch {
         try {
             val link = registry.provider(entry.path).shareLink(entry.path)
-            if (link != null) onLink(link) else _events.send(BrowserEvent.Toast("Sharing is not available for this item"))
-        } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: "Sharing failed")) }
+            if (link != null) onLink(link) else _events.send(BrowserEvent.Toast(L.s(R.string.m_share_unavailable)))
+        } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: L.s(R.string.m_share_failed))) }
     }
 
     val isRoot: Boolean get() = raw.value.path.scheme == FsPath.SCHEME_ROOT
@@ -369,15 +371,15 @@ class BrowserViewModel @Inject constructor(
     /** Root explorer: remount the partition holding the current folder read-write or read-only. */
     fun remount(readWrite: Boolean) = viewModelScope.launch {
         val ok = root.remount(raw.value.path.path, readWrite)
-        _events.send(BrowserEvent.Toast(if (ok) (if (readWrite) "Mounted read-write" else "Mounted read-only") else "Remount failed"))
+        _events.send(BrowserEvent.Toast(if (ok) (if (readWrite) L.s(R.string.m_mounted_rw) else L.s(R.string.m_mounted_ro)) else L.s(R.string.m_remount_failed)))
         refresh()
     }
 
     fun viewAsZip(entry: FileEntry) = navigate(FsPath.archive(entry.path))
 
     fun install(entry: FileEntry) = viewModelScope.launch {
-        if (!installer.canInstall()) { _events.send(BrowserEvent.Launch(installer.permissionIntent())); _events.send(BrowserEvent.Toast("Allow installs, then tap the file again")); return@launch }
-        try { installer.install(entry.path) } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: "Install failed")) }
+        if (!installer.canInstall()) { _events.send(BrowserEvent.Launch(installer.permissionIntent())); _events.send(BrowserEvent.Toast(L.s(R.string.m_allow_installs))); return@launch }
+        try { installer.install(entry.path) } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: L.s(R.string.m_install_failed))) }
     }
 
     fun toggle(entry: FileEntry) = raw.update {
@@ -401,7 +403,7 @@ class BrowserViewModel @Inject constructor(
     // ---- simple operations (heavy ones go through the transfer engine) ----
 
     private fun op(block: suspend () -> Unit) = viewModelScope.launch {
-        try { block() } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: "Failed")) }
+        try { block() } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: L.s(R.string.m_failed))) }
         refresh()
     }
 
@@ -410,7 +412,8 @@ class BrowserViewModel @Inject constructor(
     /** Deletes through the transfer engine: to the recycle bin unless [permanent] or the bin is off. */
     fun delete(entries: List<FileEntry>, permanent: Boolean) = viewModelScope.launch {
         val toBin = !permanent && settings.value.recycleBinEnabled
-        val title = (if (toBin) "Moving to recycle bin: " else "Deleting ") + if (entries.size == 1) entries.first().name else "${entries.size} items"
+        val what = if (entries.size == 1) entries.first().name else L.s(R.string.m_n_items, entries.size)
+        val title = if (toBin) L.s(R.string.m_to_bin, what) else L.s(R.string.m_deleting_x, what)
         transfers.enqueue(TransferRequest(if (toBin) TransferType.RECYCLE else TransferType.DELETE, entries.map { it.path.toString() }, null, title))
         clearSelection()
     }
@@ -423,7 +426,7 @@ class BrowserViewModel @Inject constructor(
 
     fun copy(entries: List<FileEntry>, cut: Boolean) = viewModelScope.launch {
         clipboard.add(if (cut) ClipOp.CUT else ClipOp.COPY, entries.map { it.path })
-        _events.send(BrowserEvent.Toast(if (cut) "Cut ${entries.size} item(s)" else "Copied ${entries.size} item(s)"))
+        _events.send(BrowserEvent.Toast(if (cut) L.s(R.string.m_cut_n, entries.size) else L.s(R.string.m_copied_n, entries.size)))
         clearSelection()
     }
 
@@ -434,7 +437,8 @@ class BrowserViewModel @Inject constructor(
 
     /** Drag-and-drop / direct transfer used by dual-pane mode. */
     fun transferTo(paths: List<FsPath>, destination: FsPath, move: Boolean) = viewModelScope.launch {
-        val title = (if (move) "Moving " else "Copying ") + if (paths.size == 1) paths.first().name else "${paths.size} items"
+        val what = if (paths.size == 1) paths.first().name else L.s(R.string.m_n_items, paths.size)
+        val title = if (move) L.s(R.string.m_moving_x, what) else L.s(R.string.m_copying_x, what)
         transfers.enqueue(TransferRequest(if (move) TransferType.MOVE else TransferType.COPY, paths.map { it.toString() }, destination.toString(), title))
     }
 
@@ -447,7 +451,7 @@ class BrowserViewModel @Inject constructor(
         val f = runCatching { opener.materialize(entry.path) }.getOrNull()
         val r = f?.let { file -> runCatching { nsfw.check(file, entry.category == FileCategory.VIDEO, nsfwScorer) }
             .onFailure { e -> nsfw.log("check failed on ${entry.path}: ${android.util.Log.getStackTraceString(e).take(1500)}") }.getOrNull() }
-        nsfwCheck.value = if (r == null) { _events.send(BrowserEvent.Toast("Could not read this file")); null } else entry.name to r
+        nsfwCheck.value = if (r == null) { _events.send(BrowserEvent.Toast(L.s(R.string.m_cant_read_file))); null } else entry.name to r
     }
     fun sendBluetooth(entries: List<FileEntry>) = viewModelScope.launch {
         bluetooth.pendingSend.value = entries.filter { !it.isDirectory }
@@ -461,14 +465,14 @@ class BrowserViewModel @Inject constructor(
     fun bookmarkCurrent() = viewModelScope.launch {
         val p = raw.value.path
         bookmarks.add(p, raw.value.title.ifEmpty { p.name.ifEmpty { "/" } }, true)
-        _events.send(BrowserEvent.Toast("Added to favorites"))
+        _events.send(BrowserEvent.Toast(L.s(R.string.m_added_fav)))
     }
     fun createShortcut(entry: FileEntry) = viewModelScope.launch {
-        if (!actions.createShortcut(entry)) _events.send(BrowserEvent.Toast("Your launcher does not support shortcuts"))
+        if (!actions.createShortcut(entry)) _events.send(BrowserEvent.Toast(L.s(R.string.m_no_shortcuts)))
     }
 
     private fun launchIntent(block: suspend () -> Intent) = viewModelScope.launch {
-        try { _events.send(BrowserEvent.Launch(block())) } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: "Failed")) }
+        try { _events.send(BrowserEvent.Launch(block())) } catch (e: Exception) { _events.send(BrowserEvent.Toast(FsException.wrap(e).message ?: L.s(R.string.m_failed))) }
     }
 
     fun rename(entry: FileEntry, name: String) = op { registry.provider(entry.path).rename(entry.path, name); clearSelection() }
@@ -497,7 +501,7 @@ class BrowserViewModel @Inject constructor(
         try {
             safRoots.add(uri, uri.lastPathSegment ?: "Storage", kind, uuid, volumePath)
             refresh()
-        } catch (e: Exception) { _events.send(BrowserEvent.Toast(e.message ?: "Grant failed")) }
+        } catch (e: Exception) { _events.send(BrowserEvent.Toast(e.message ?: L.s(R.string.m_grant_failed))) }
     }
 
     /**

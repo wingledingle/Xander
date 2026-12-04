@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.graphics.Bitmap
 import com.xander.files.domain.fs.FileEntry
 import com.xander.files.domain.fs.FsException
@@ -79,7 +81,7 @@ abstract class HttpCloudDrive(protected val http: OkHttpClient, protected val to
         404 -> path?.let { FsException.NotFound(it) } ?: FsException.Generic("Not found")
         409 -> path?.let { FsException.AlreadyExists(it) } ?: FsException.Generic("Conflict")
         413, 507 -> FsException.OutOfSpace()
-        429, 503 -> FsException.NetworkLost(java.io.IOException("Service busy, try again"))
+        429, 503 -> FsException.NetworkLost(java.io.IOException(L.s(R.string.m_busy)))
         else -> FsException.Generic("Cloud error $code: ${body.take(200)}")
     }
 

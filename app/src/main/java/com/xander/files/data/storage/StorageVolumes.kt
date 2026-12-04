@@ -1,5 +1,7 @@
 package com.xander.files.data.storage
 
+import com.xander.files.L
+import com.xander.files.R
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -76,7 +78,7 @@ class StorageVolumes @Inject constructor(@ApplicationContext private val context
         } else {
             val primary = Environment.getExternalStorageDirectory().absolutePath
             val (t, f) = space(primary)
-            out += VolumeInfo("primary", "Internal storage", VolumeKind.INTERNAL, FsPath.local(primary), primary, null, true, false, t, f)
+            out += VolumeInfo("primary", L.s(R.string.m_internal_storage), VolumeKind.INTERNAL, FsPath.local(primary), primary, null, true, false, t, f)
             context.getExternalFilesDirs(null).drop(1).filterNotNull().forEach { appDir ->
                 val root = appDir.absolutePath.substringBefore("/Android/")
                 val uuid = File(root).name
@@ -88,7 +90,7 @@ class StorageVolumes @Inject constructor(@ApplicationContext private val context
         if (out.none { it.isPrimary }) {
             val primary = Environment.getExternalStorageDirectory().absolutePath
             val (t, f) = space(primary)
-            out.add(0, VolumeInfo("primary", "Internal storage", VolumeKind.INTERNAL, FsPath.local(primary), primary, null, true, false, t, f))
+            out.add(0, VolumeInfo("primary", L.s(R.string.m_internal_storage), VolumeKind.INTERNAL, FsPath.local(primary), primary, null, true, false, t, f))
         }
         return out
     }

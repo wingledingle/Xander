@@ -1,5 +1,7 @@
 package com.xander.files.data.server
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -63,7 +65,7 @@ class ServerController @Inject constructor(
             publish(null)
             ContextCompat.startForegroundService(context, Intent(context, ServerService::class.java))
         } catch (e: Exception) {
-            publish(if (e is java.net.BindException) "Port is already in use" else e.message ?: "Could not start server")
+            publish(if (e is java.net.BindException) L.s(R.string.m_port_in_use) else e.message ?: L.s(R.string.m_server_failed))
         }
     }
 

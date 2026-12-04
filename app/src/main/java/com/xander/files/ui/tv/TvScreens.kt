@@ -1,5 +1,6 @@
 package com.xander.files.ui.tv
 
+import com.xander.files.L
 import android.graphics.BitmapFactory
 import android.os.Environment
 import android.widget.Toast
@@ -114,7 +115,7 @@ class TvListViewModel @Inject constructor(private val repo: TvRepository) : View
 
     fun pair(host: String, port: Int, code: String, onDone: (TvDeviceEntity) -> Unit) = viewModelScope.launch {
         busy.value = true
-        try { onDone(repo.pair(host, port, code)) } catch (e: Exception) { error.value = if (e is FsException.NetworkLost) "Cannot reach $host" else e.message ?: "Pairing failed" }
+        try { onDone(repo.pair(host, port, code)) } catch (e: Exception) { error.value = if (e is FsException.NetworkLost) L.s(R.string.m_cant_reach_host, host) else e.message ?: L.s(R.string.m_pair_failed) }
         finally { busy.value = false }
     }
 
@@ -200,9 +201,9 @@ class TvDeviceViewModel @Inject constructor(saved: SavedStateHandle, private val
     }
 
     private fun errorText(e: Throwable) = when (e) {
-        is FsException.NetworkLost -> "Cannot reach the TV. Check that it is on and on the same network."
-        is FsException.AuthRequired -> "This TV no longer recognises this phone. Forget it and pair again."
-        else -> e.message ?: "Failed"
+        is FsException.NetworkLost -> L.s(R.string.m_tv_unreachable)
+        is FsException.AuthRequired -> L.s(R.string.m_tv_forgot)
+        else -> e.message ?: L.s(R.string.m_failed)
     }
 
     private fun op(block: suspend () -> Unit) = viewModelScope.launch { try { withContext(Dispatchers.IO) { block() } } catch (e: Exception) { message.value = errorText(e) } }
@@ -221,7 +222,7 @@ class TvDeviceViewModel @Inject constructor(saved: SavedStateHandle, private val
     }
 
     fun launch(pkg: String) = op { repo.client(id).launch(pkg) }
-    fun uninstall(pkg: String) = op { repo.client(id).uninstall(pkg); message.value = "Confirm the uninstall on the TV screen" }
+    fun uninstall(pkg: String) = op { repo.client(id).uninstall(pkg); message.value = L.s(R.string.m_tv_confirm_uninstall) }
     fun key(k: TvKey) = op { repo.client(id).key(k) }
     fun text(t: String) = op { repo.client(id).text(t) }
 
@@ -229,13 +230,13 @@ class TvDeviceViewModel @Inject constructor(saved: SavedStateHandle, private val
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Xander TV").apply { mkdirs() }
         val f = File(dir, "${a.label.replace(Regex("[\\\\/:*?\"<>|]"), "_")}-${a.versionName}.apk")
         repo.client(id).downloadApk(a.packageName).use { i -> f.outputStream().use { i.copyTo(it) } }
-        message.value = "Saved to ${f.path}"
+        message.value = L.s(R.string.m_saved_to, f.path)
     }
 
     fun install(open: () -> java.io.InputStream?, size: Long) = op {
-        val input = open() ?: throw FsException.Generic("Cannot read the APK")
+        val input = open() ?: throw FsException.Generic(L.s(R.string.m_cant_read_apk))
         repo.client(id).install(input, size)
-        message.value = "Confirm the install on the TV screen"
+        message.value = L.s(R.string.m_tv_confirm_install)
     }
 }
 

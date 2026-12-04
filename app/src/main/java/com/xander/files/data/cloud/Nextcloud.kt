@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.xander.files.data.net.HttpClients
@@ -57,7 +59,7 @@ class Nextcloud(private val server: String, private val user: String, password: 
         val form = FormBody.Builder().add("path", path.path).add("shareType", "3").add("permissions", "1").build()
         http.newCall(Request.Builder().url("$base/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json").header("Authorization", auth)
             .header("OCS-APIRequest", "true").post(form).build()).execute().use { r ->
-            if (!r.isSuccessful) throw FsException.Generic("Sharing failed (${r.code})")
+            if (!r.isSuccessful) throw FsException.Generic(L.s(R.string.m_share_failed_code, r.code))
             cloudJson.parseToJsonElement(r.body!!.string()).jsonObject.obj("ocs")?.obj("data")?.str("url")
         }
     }
@@ -71,7 +73,7 @@ class Nextcloud(private val server: String, private val user: String, password: 
         suspend fun startLogin(server: String): LoginFlow = withContext(Dispatchers.IO) {
             val base = normalize(server)
             HttpClients.shared.newCall(Request.Builder().url("$base/index.php/login/v2").post(FormBody.Builder().build()).header("User-Agent", "Xander Files").build()).execute().use { r ->
-                if (!r.isSuccessful) throw FsException.Generic("This server does not support Nextcloud login (HTTP ${r.code})")
+                if (!r.isSuccessful) throw FsException.Generic(L.s(R.string.m_nc_no_login, r.code))
                 val j = cloudJson.parseToJsonElement(r.body!!.string()).jsonObject
                 LoginFlow(j.str("login")!!, j.obj("poll")!!.str("endpoint")!!, j.obj("poll")!!.str("token")!!)
             }

@@ -1,5 +1,7 @@
 package com.xander.files.data.fs.shizuku
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -133,7 +135,7 @@ class ShizukuFileSystemProvider @Inject constructor(
     // One bind at a time: two callers at once used to replace each other's wait, and the first then failed after 10 s.
     private suspend fun svc(): IFileService = bindLock.withLock {
         service?.let { return@withLock it }
-        if (!awaitAvailable()) throw FsException.PermissionDenied(null, IllegalStateException("Shizuku is not running or has not allowed Xander"))
+        if (!awaitAvailable()) throw FsException.PermissionDenied(null, IllegalStateException(L.s(R.string.m_shizuku_off)))
         val d = CompletableDeferred<IFileService>()
         pending = d
         withContext(Dispatchers.Main) { Shizuku.bindUserService(args, connection) }

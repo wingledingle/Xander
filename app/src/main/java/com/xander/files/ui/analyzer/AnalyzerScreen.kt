@@ -1,5 +1,6 @@
 package com.xander.files.ui.analyzer
 
+import com.xander.files.L
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -184,7 +185,7 @@ class AnalyzerViewModel @Inject constructor(
     fun deleteSelected(permanent: Boolean) = viewModelScope.launch {
         val sel = selection.value.toList(); if (sel.isEmpty()) return@launch
         val toBin = !permanent && settings.settings.first().recycleBinEnabled
-        transfers.enqueue(TransferRequest(if (toBin) TransferType.RECYCLE else TransferType.DELETE, sel.map { it.toString() }, null, "Cleaning ${sel.size} item(s)"))
+        transfers.enqueue(TransferRequest(if (toBin) TransferType.RECYCLE else TransferType.DELETE, sel.map { it.toString() }, null, L.s(R.string.m_cleaning_n, sel.size)))
         val gone = sel.toSet()
         result.value = result.value?.let { r ->
             r.copy(
@@ -391,7 +392,7 @@ private fun Overview(r: AnalysisResult, vm: AnalyzerViewModel, onOpenFolder: (Fs
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CategoryIcon(c.category, 36)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("${c.category.name.lowercase().replaceFirstChar { it.uppercase() }} · ${c.count}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${stringResource(categoryLabel(c.category))} · ${c.count}", style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(progress = { if (r.totalBytes > 0) c.size.toFloat() / r.totalBytes else 0f }, modifier = Modifier.fillMaxWidth().height(6.dp).padding(top = 4.dp),
                         color = FileIcons.color(c.category))
                 }
@@ -567,4 +568,21 @@ private fun Duplicates(r: AnalysisResult, sel: Set<FsPath>, vm: AnalyzerViewMode
 private fun junkLabel(k: JunkKind) = when (k) {
     JunkKind.APP_CACHE -> R.string.junk_cache; JunkKind.THUMBNAILS -> R.string.junk_thumbs; JunkKind.TEMP -> R.string.junk_temp
     JunkKind.LOG -> R.string.junk_log; JunkKind.EMPTY_FILE -> R.string.junk_empty; JunkKind.LOST_DIR -> R.string.junk_lost; JunkKind.RESIDUAL -> R.string.junk_residual
+}
+
+private fun categoryLabel(c: com.xander.files.domain.fs.FileCategory): Int = when (c) {
+    com.xander.files.domain.fs.FileCategory.FOLDER -> R.string.folders
+    com.xander.files.domain.fs.FileCategory.IMAGE -> R.string.cat_images
+    com.xander.files.domain.fs.FileCategory.VIDEO -> R.string.cat_videos
+    com.xander.files.domain.fs.FileCategory.AUDIO -> R.string.cat_music
+    com.xander.files.domain.fs.FileCategory.DOCUMENT -> R.string.cat_documents
+    com.xander.files.domain.fs.FileCategory.APK -> R.string.cat_apks
+    com.xander.files.domain.fs.FileCategory.ARCHIVE -> R.string.cat_archives
+    com.xander.files.domain.fs.FileCategory.TEXT -> R.string.cat_text
+    com.xander.files.domain.fs.FileCategory.CODE -> R.string.cat_code
+    com.xander.files.domain.fs.FileCategory.PDF -> R.string.pdf
+    com.xander.files.domain.fs.FileCategory.EBOOK -> R.string.cat_ebooks
+    com.xander.files.domain.fs.FileCategory.ENCRYPTED -> R.string.cat_encrypted
+    com.xander.files.domain.fs.FileCategory.GAME -> R.string.cat_games
+    com.xander.files.domain.fs.FileCategory.OTHER -> R.string.cat_other
 }

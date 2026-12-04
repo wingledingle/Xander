@@ -1,5 +1,7 @@
 package com.xander.files.data.open
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.Intent
 import android.net.Uri
 import com.xander.files.data.bookmarks.BookmarkRepository
@@ -69,7 +71,7 @@ class ViewerLauncher @Inject constructor(
                 }
             )
         } catch (e: Exception) {
-            channel.send(OpenRequest.Error(FsException.wrap(e).message ?: "Cannot open"))
+            channel.send(OpenRequest.Error(FsException.wrap(e).message ?: L.s(R.string.m_cant_open)))
         }
     }
 
@@ -77,7 +79,7 @@ class ViewerLauncher @Inject constructor(
     suspend fun navigate(route: String) = channel.send(OpenRequest.Route(route))
 
     suspend fun openExternal(entry: FileEntry) = try { channel.send(external(entry)) } catch (e: Exception) {
-        channel.send(OpenRequest.Error(FsException.wrap(e).message ?: "Cannot open"))
+        channel.send(OpenRequest.Error(FsException.wrap(e).message ?: L.s(R.string.m_cant_open)))
     }
 
     private suspend fun external(entry: FileEntry): OpenRequest {

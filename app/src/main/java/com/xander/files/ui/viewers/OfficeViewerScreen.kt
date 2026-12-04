@@ -1,5 +1,6 @@
 package com.xander.files.ui.viewers
 
+import com.xander.files.L
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -47,7 +48,7 @@ class OfficeViewModel @Inject constructor(saved: SavedStateHandle, private val o
         html.value = runCatching {
             val f = opener.materialize(path)
             withContext(Dispatchers.IO) { OfficeConverter.toHtml(f, path.extension, dark) }
-        }.getOrElse { "<html><body><p>${OfficeConverter.esc(it.message ?: "Cannot open this document")}</p></body></html>" }
+        }.getOrElse { "<html><body><p>${OfficeConverter.esc(it.message ?: L.s(R.string.m_cant_open_doc))}</p></body></html>" }
     }
 }
 

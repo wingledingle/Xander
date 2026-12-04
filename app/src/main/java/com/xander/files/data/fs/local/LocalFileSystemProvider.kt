@@ -1,5 +1,7 @@
 package com.xander.files.data.fs.local
 
+import com.xander.files.L
+import com.xander.files.R
 import android.os.Build
 import android.os.Environment
 import android.os.FileObserver
@@ -332,8 +334,8 @@ open class LocalFileSystemProvider @Inject constructor(
 
 /** Thrown for Android/data|obb on Android 11+ when no SAF grant, Shizuku or root is available. */
 class RestrictedFolderException(val path: FsPath) :
-    FsException.Generic("Android restricts access to this folder. Grant access, or enable Shizuku or root.")
+    FsException.Generic(L.s(R.string.m_restricted))
 
 /** Thrown when a removable volume needs a SAF tree grant to be written. */
 class SafGrantRequiredException(val path: FsPath, val volumeUuid: String?) :
-    FsException.Generic("Write access to this storage must be granted once.")
+    FsException.Generic(L.s(R.string.m_write_once))

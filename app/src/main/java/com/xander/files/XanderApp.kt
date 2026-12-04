@@ -39,6 +39,7 @@ class XanderApp : Application(), SingletonImageLoader.Factory, Configuration.Pro
 
     override fun onCreate() {
         super.onCreate()
+        L.app = this
         // The adult-detection scorer runs in its own process (":nsfw"); none of the app's start-up work belongs there.
         if (processName().contains(':')) return
         com.xander.files.modules.Modules.context = this

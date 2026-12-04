@@ -1,5 +1,7 @@
 package com.xander.files.data.net.sftp
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.net.ClosingInputStream
 import com.xander.files.data.net.Connection
 import com.xander.files.data.net.ConnectionRepository
@@ -38,7 +40,7 @@ import javax.inject.Singleton
 
 /** Thrown on first connect (or key change) so the UI can show the fingerprint and ask to trust it. */
 class HostKeyUnknownException(val connectionId: String, val fingerprint: String, val changed: Boolean) :
-    FsException.Generic(if (changed) "Host key changed! Fingerprint: $fingerprint" else "Unknown host key: $fingerprint")
+    FsException.Generic(if (changed) L.s(R.string.m_hostkey_changed, fingerprint) else L.s(R.string.m_hostkey_unknown, fingerprint))
 
 /** SFTP with password or private-key auth via sshj; trust-on-first-use host key pinning. */
 @Singleton

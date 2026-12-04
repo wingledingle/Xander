@@ -1,5 +1,7 @@
 package com.xander.files.data.bluetooth
 
+import com.xander.files.L
+import com.xander.files.R
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -148,7 +150,7 @@ class BluetoothRepository @Inject constructor(
                         }
                         _transfer.value = _transfer.value?.copy(finished = true)
                     } catch (e: Exception) {
-                        _transfer.value = BtTransfer(from, "", 0, 0, true, finished = true, error = e.message ?: "Transfer failed")
+                        _transfer.value = BtTransfer(from, "", 0, 0, true, finished = true, error = e.message ?: L.s(R.string.m_transfer_failed))
                     } finally { runCatching { sock.close() } }
                 }
             } catch (_: Exception) {
@@ -160,7 +162,7 @@ class BluetoothRepository @Inject constructor(
 
     /** Direct transfer to a phone that has Xander's receiver turned on. */
     suspend fun sendDirect(address: String, entries: List<FileEntry>): Result<Unit> = withContext(Dispatchers.IO) {
-        val a = adapter ?: return@withContext Result.failure(IllegalStateException("Bluetooth is not available"))
+        val a = adapter ?: return@withContext Result.failure(IllegalStateException(L.s(R.string.m_bt_unavailable)))
         val device = a.getRemoteDevice(address)
         val name = runCatching { device.name }.getOrNull() ?: address
         runCatching {

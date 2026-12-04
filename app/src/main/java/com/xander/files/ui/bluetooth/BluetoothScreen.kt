@@ -1,5 +1,6 @@
 package com.xander.files.ui.bluetooth
 
+import com.xander.files.L
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -96,7 +97,7 @@ class BluetoothViewModel @Inject constructor(val repo: BluetoothRepository) : Vi
         }
     }
 
-    fun pair(d: BtDevice) { pairing.value = d.address; if (!repo.pair(d.address)) { pairing.value = null; message.value = "Pairing could not start" } }
+    fun pair(d: BtDevice) { pairing.value = d.address; if (!repo.pair(d.address)) { pairing.value = null; message.value = L.s(R.string.m_pair_cant_start) } }
     fun unpair(d: BtDevice) { repo.unpair(d.address); refresh() }
 
     fun sendDirect(d: BtDevice, done: () -> Unit) = viewModelScope.launch {
@@ -126,7 +127,7 @@ fun BluetoothScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Blue
     val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = vm.repo.hasPermissions(); vm.refresh() }
     val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refresh() }
     val discoverable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-    LaunchedEffect(Unit) { if (!granted) perms.launch(vm.repo.requiredPermissions()) else vm.refresh() }
+    LaunchedEffect(Unit) { if (granted) vm.refresh() }
 
     Scaffold(topBar = {
         TopAppBar(navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },

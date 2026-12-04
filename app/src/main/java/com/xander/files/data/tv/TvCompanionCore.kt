@@ -1,5 +1,7 @@
 package com.xander.files.data.tv
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.server.HttpRequest
 import com.xander.files.data.server.HttpResponse
 import com.xander.files.data.server.createFileOrReplace
@@ -60,11 +62,11 @@ class TvCompanionCore(
                 "/hello" -> return json(JSONObject().put("name", pairing.deviceName).put("app", "xander-tv").put("v", 1))
                 "/pair" -> {
                     if (r.method != "POST") return HttpResponse.text(405, "POST")
-                    if (q["code"] != pairing.code()) { pairing.failedAttempt(); return HttpResponse.text(403, "Wrong code") }
+                    if (q["code"] != pairing.code()) { pairing.failedAttempt(); return HttpResponse.text(403, L.s(R.string.m_wrong_code)) }
                     return json(JSONObject().put("token", pairing.issueToken(q["client"] ?: "phone")).put("name", pairing.deviceName))
                 }
             }
-            if (!pairing.valid(r.header(TvProtocol.TOKEN_HEADER))) return HttpResponse.text(401, "Not paired")
+            if (!pairing.valid(r.header(TvProtocol.TOKEN_HEADER))) return HttpResponse.text(401, L.s(R.string.m_not_paired))
             return when (r.path) {
                 "/info" -> info().let { i -> json(JSONObject().put("name", i.name).put("model", i.model).put("android", i.android).put("root", i.storageRoot).put("total", i.total).put("free", i.free).put("remote", i.remote)) }
                 "/fs/list" -> json(JSONArray().apply { fs.list(p(q["path"])).forEach { put(TvProtocol.entryJson(it)) } })
@@ -87,24 +89,24 @@ class TvCompanionCore(
                 "/fs/move" -> { (fs.moveInternal(p(q["path"]), p(q["to"]), q["name"]!!) ?: throw FsException.Unsupported("move")); ok() }
                 "/apps" -> json(JSONArray().apply { apps.list().forEach { put(TvProtocol.appJson(it)) } })
                 "/apps/icon" -> apps.icon(q["pkg"]!!)?.let { b -> HttpResponse(200, linkedMapOf("Content-Type" to "image/png", "Cache-Control" to "max-age=86400"), b.size.toLong()) { it.write(b) } } ?: HttpResponse.text(404, "No icon")
-                "/apps/launch" -> if (apps.launch(q["pkg"]!!)) ok() else HttpResponse.text(404, "Cannot launch")
-                "/apps/uninstall" -> if (apps.uninstall(q["pkg"]!!)) ok() else HttpResponse.text(500, "Cannot uninstall")
+                "/apps/launch" -> if (apps.launch(q["pkg"]!!)) ok() else HttpResponse.text(404, L.s(R.string.m_cant_launch))
+                "/apps/uninstall" -> if (apps.uninstall(q["pkg"]!!)) ok() else HttpResponse.text(500, L.s(R.string.m_cant_uninstall))
                 "/apps/apk" -> apps.apkFile(q["pkg"]!!)?.let { f -> HttpResponse(200, linkedMapOf("Content-Type" to "application/vnd.android.package-archive"), f.length()) { o -> f.inputStream().use { it.copyTo(o) } } } ?: HttpResponse.text(404, "Not found")
                 "/apps/install" -> {
                     val f = File(cacheDir, "tv-install-${System.currentTimeMillis()}.apk")
                     f.outputStream().use { r.body.copyTo(it, 64 * 1024) }
-                    if (apps.install(f)) ok() else HttpResponse.text(500, "Install could not start")
+                    if (apps.install(f)) ok() else HttpResponse.text(500, L.s(R.string.m_install_cant_start))
                 }
                 "/input/key" -> {
-                    if (!input.available) return HttpResponse.text(409, "Turn on the Xander remote control service in the TV's Accessibility settings")
+                    if (!input.available) return HttpResponse.text(409, L.s(R.string.m_tv_a11y))
                     val k = runCatching { TvKey.valueOf(q["key"]!!) }.getOrNull() ?: return HttpResponse.text(400, "Unknown key")
-                    if (input.key(k)) ok() else HttpResponse.text(500, "Key not supported on this TV")
+                    if (input.key(k)) ok() else HttpResponse.text(500, L.s(R.string.m_key_unsupported))
                 }
-                "/input/text" -> if (input.available && input.text(q["text"].orEmpty())) ok() else HttpResponse.text(409, "Focus a text field on the TV first")
+                "/input/text" -> if (input.available && input.text(q["text"].orEmpty())) ok() else HttpResponse.text(409, L.s(R.string.m_focus_field))
                 else -> HttpResponse.text(404, "Unknown route")
             }
         } catch (e: FsException.NotFound) {
-            return HttpResponse.text(404, e.message ?: "Not found")
+            return HttpResponse.text(404, e.message ?: L.s(R.string.m_not_found))
         } catch (e: NullPointerException) {
             return HttpResponse.text(400, "Missing parameter")
         } catch (e: Exception) {

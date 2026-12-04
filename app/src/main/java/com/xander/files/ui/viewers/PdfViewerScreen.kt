@@ -1,5 +1,6 @@
 package com.xander.files.ui.viewers
 
+import com.xander.files.L
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
 import android.graphics.pdf.PdfRenderer
@@ -104,7 +105,7 @@ class PdfViewModel @Inject constructor(
                 }
                 startPage.value = media.readerPosition(path)?.toIntOrNull() ?: 0
             } catch (e: SecurityException) {
-                error.value = "This PDF is password protected"
+                error.value = L.s(R.string.m_pdf_password)
             } catch (e: Exception) { error.value = FsException.wrap(e, path).message }
         }
     }

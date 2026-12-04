@@ -1,5 +1,7 @@
 package com.xander.files.data.apps
 
+import com.xander.files.L
+import com.xander.files.R
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -32,7 +34,7 @@ class ApkInstaller @Inject constructor(
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
 
     suspend fun install(path: FsPath) = withContext(Dispatchers.IO) {
-        if (!canInstall()) throw FsException.PermissionDenied(path, SecurityException("Allow installing unknown apps for Xander Files first"))
+        if (!canInstall()) throw FsException.PermissionDenied(path, SecurityException(L.s(R.string.m_allow_unknown)))
         val local = materialize(path)
         val ext = path.extension
         val installer = context.packageManager.packageInstaller
@@ -47,7 +49,7 @@ class ApkInstaller @Inject constructor(
                     ZipFile(local).use { zip ->
                         val apks = zip.entries().toList().filter { !it.isDirectory && it.name.endsWith(".apk", true) }
                         if (apks.isEmpty()) throw FsException.Generic(
-                            if (ext == "apkm") "This APKM bundle is encrypted and cannot be installed" else "No APK files found in this bundle"
+                            if (ext == "apkm") L.s(R.string.m_apkm_encrypted) else L.s(R.string.m_no_apks)
                         )
                         for (e in apks) {
                             session.openWrite(e.name.substringAfterLast('/'), 0, e.size).use { out ->
@@ -103,9 +105,9 @@ class InstallResultReceiver : BroadcastReceiver() {
                 val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { runCatching { context.startActivity(it) } }
             }
-            PackageInstaller.STATUS_SUCCESS -> Toast.makeText(context, "App installed", Toast.LENGTH_SHORT).show()
+            PackageInstaller.STATUS_SUCCESS -> Toast.makeText(context, L.s(R.string.m_app_installed), Toast.LENGTH_SHORT).show()
             else -> {
-                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install failed"
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: L.s(R.string.m_install_failed)
                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
         }

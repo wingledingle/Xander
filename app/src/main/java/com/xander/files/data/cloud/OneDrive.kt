@@ -1,5 +1,7 @@
 package com.xander.files.data.cloud
 
+import com.xander.files.L
+import com.xander.files.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.xander.files.data.net.ClosingInputStream
@@ -84,7 +86,7 @@ class OneDrive(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http, t
                 val range = "bytes $offset-${offset + n - 1}/${if (total >= 0) total.toString() else "*"}"
                 http.newCall(Request.Builder().url(session).put(buf.copyOf(n).toRequestBody("application/octet-stream".toMediaType()))
                     .header("Content-Range", range).build()).execute().use { r ->
-                    if (!r.isSuccessful) throw FsException.Generic("Upload failed (${r.code})")
+                    if (!r.isSuccessful) throw FsException.Generic(L.s(R.string.m_upload_failed_code, r.code))
                 }
                 offset += n
                 if (last) break
@@ -125,7 +127,7 @@ class OneDrive(http: OkHttpClient, tokens: TokenSource) : HttpCloudDrive(http, t
         repeat(120) {
             val st = http.newCall(Request.Builder().url(monitor).build()).execute().use { cloudJson.parseToJsonElement(it.body!!.string()).jsonObject.str("status") }
             if (st == "completed") return dstParent.child(name)
-            if (st == "failed") throw FsException.Generic("Copy failed")
+            if (st == "failed") throw FsException.Generic(L.s(R.string.m_copy_failed))
             delay(1000)
         }
         return dstParent.child(name)

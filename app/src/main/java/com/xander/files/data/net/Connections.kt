@@ -1,5 +1,7 @@
 package com.xander.files.data.net
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.data.db.ConnectionDao
 import com.xander.files.data.db.ConnectionEntity
 import com.xander.files.data.security.SecretCipher
@@ -66,7 +68,7 @@ class ConnectionRepository @Inject constructor(
 
     val all: Flow<List<Connection>> = dao.observeAll().map { l -> l.map { it.toModel() } }
 
-    suspend fun get(id: String): Connection = cache[id] ?: (dao.get(id)?.toModel()?.also { cache[id] = it } ?: throw FsException.Generic("Connection not found"))
+    suspend fun get(id: String): Connection = cache[id] ?: (dao.get(id)?.toModel()?.also { cache[id] = it } ?: throw FsException.Generic(L.s(R.string.m_conn_not_found)))
 
     suspend fun save(c: Connection): Connection {
         val id = c.id.ifEmpty { UUID.randomUUID().toString().take(8) }

@@ -1,5 +1,6 @@
 package com.xander.files.data.transfer
 
+import com.xander.files.L
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -59,7 +60,7 @@ class TransferWorker @AssistedInject constructor(
     private suspend fun runJob(job: TransferEntity) {
         val type = runCatching { TransferType.valueOf(job.type) }.getOrNull()
         val op = type?.let { operations[it] }
-        if (op == null) { dao.setState(job.id, TransferState.FAILED.name, "Unsupported operation"); return }
+        if (op == null) { dao.setState(job.id, TransferState.FAILED.name, L.s(R.string.m_unsupported_op)); return }
         val options = manager.decodeOptions(job.optionsJson)
         val sources = TransferManager.json.decodeFromString(ListSerializer(String.serializer()), job.sourcesJson).map(FsPath::parse)
         val dest = job.destination?.let(FsPath::parse)

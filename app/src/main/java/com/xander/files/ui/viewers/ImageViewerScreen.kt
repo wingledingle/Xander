@@ -1,5 +1,6 @@
 package com.xander.files.ui.viewers
 
+import com.xander.files.L
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -103,25 +104,25 @@ class ImageViewerViewModel @Inject constructor(
             registry.provider(e.path).openInput(e.path).use { s ->
                 val x = ExifInterface(s)
                 val tags = listOf(
-                    "Camera" to listOfNotNull(x.getAttribute(ExifInterface.TAG_MAKE), x.getAttribute(ExifInterface.TAG_MODEL)).joinToString(" "),
-                    "Date" to (x.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: x.getAttribute(ExifInterface.TAG_DATETIME)),
-                    "Resolution" to "${x.getAttribute(ExifInterface.TAG_IMAGE_WIDTH) ?: x.getAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION)} × ${x.getAttribute(ExifInterface.TAG_IMAGE_LENGTH) ?: x.getAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION)}",
-                    "Exposure" to x.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)?.let { t -> t.toDoubleOrNull()?.let { if (it < 1) "1/${(1 / it).toInt()} s" else "$it s" } },
-                    "Aperture" to x.getAttribute(ExifInterface.TAG_F_NUMBER)?.let { "f/$it" },
+                    L.s(R.string.m_camera) to listOfNotNull(x.getAttribute(ExifInterface.TAG_MAKE), x.getAttribute(ExifInterface.TAG_MODEL)).joinToString(" "),
+                    L.s(R.string.m_date) to (x.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: x.getAttribute(ExifInterface.TAG_DATETIME)),
+                    L.s(R.string.m_resolution) to "${x.getAttribute(ExifInterface.TAG_IMAGE_WIDTH) ?: x.getAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION)} × ${x.getAttribute(ExifInterface.TAG_IMAGE_LENGTH) ?: x.getAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION)}",
+                    L.s(R.string.m_exposure) to x.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)?.let { t -> t.toDoubleOrNull()?.let { if (it < 1) "1/${(1 / it).toInt()} s" else "$it s" } },
+                    L.s(R.string.m_aperture) to x.getAttribute(ExifInterface.TAG_F_NUMBER)?.let { "f/$it" },
                     "ISO" to x.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY),
-                    "Focal length" to x.getAttribute(ExifInterface.TAG_FOCAL_LENGTH),
-                    "Flash" to x.getAttribute(ExifInterface.TAG_FLASH),
-                    "Location" to x.latLong?.let { "%.5f, %.5f".format(it[0], it[1]) },
-                    "Orientation" to x.getAttribute(ExifInterface.TAG_ORIENTATION),
+                    L.s(R.string.m_focal) to x.getAttribute(ExifInterface.TAG_FOCAL_LENGTH),
+                    L.s(R.string.m_flash) to x.getAttribute(ExifInterface.TAG_FLASH),
+                    L.s(R.string.m_location) to x.latLong?.let { "%.5f, %.5f".format(it[0], it[1]) },
+                    L.s(R.string.m_orientation) to x.getAttribute(ExifInterface.TAG_ORIENTATION),
                 )
                 tags.mapNotNull { (k, v) -> v?.takeIf { it.isNotBlank() && it != "null × null" }?.let { k to it } }
             }
-        }.getOrDefault(emptyList()) + listOf("Size" to Format.size(e.size), "Modified" to Format.date(e.lastModified), "Path" to e.path.toString().removePrefix("file://"))
+        }.getOrDefault(emptyList()) + listOf(L.s(R.string.m_size) to Format.size(e.size), L.s(R.string.m_modified) to Format.date(e.lastModified), L.s(R.string.m_path) to e.path.toString().removePrefix("file://"))
     }
 
     fun delete(e: FileEntry) = viewModelScope.launch {
         val bin = settings.settings.first().recycleBinEnabled
-        transfers.enqueue(TransferRequest(if (bin) TransferType.RECYCLE else TransferType.DELETE, listOf(e.path.toString()), null, "Deleting ${e.name}"))
+        transfers.enqueue(TransferRequest(if (bin) TransferType.RECYCLE else TransferType.DELETE, listOf(e.path.toString()), null, L.s(R.string.m_deleting_x, e.name)))
         images.value = images.value.filter { it.path != e.path }
     }
 

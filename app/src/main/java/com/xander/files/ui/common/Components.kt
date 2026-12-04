@@ -1,5 +1,6 @@
 package com.xander.files.ui.common
 
+import com.xander.files.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +74,7 @@ fun TextInputDialog(
     label: String = "",
     confirm: String = stringResource(R.string.ok),
     selectBaseName: Boolean = true,
-    validator: (String) -> String? = { if (it.isBlank() || it.contains('/')) "Invalid name" else null },
+    validator: (String) -> String? = { if (it.isBlank() || it.contains('/')) L.s(R.string.m_invalid_name) else null },
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {

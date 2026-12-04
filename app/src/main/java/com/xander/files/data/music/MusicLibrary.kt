@@ -1,5 +1,7 @@
 package com.xander.files.data.music
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.ContentUris
 import android.content.Context
 import android.provider.MediaStore
@@ -39,7 +41,7 @@ class MusicLibrary @Inject constructor(
                 "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE")?.use { c ->
                 while (c.moveToNext()) {
                     val path = c.getString(6) ?: continue
-                    out += Song(c.getLong(0), c.getString(1) ?: path.substringAfterLast('/'), c.getString(2)?.takeIf { it != "<unknown>" } ?: "Unknown artist",
+                    out += Song(c.getLong(0), c.getString(1) ?: path.substringAfterLast('/'), c.getString(2)?.takeIf { it != "<unknown>" } ?: L.s(R.string.m_unknown_artist),
                         c.getString(3) ?: "", c.getLong(4), c.getLong(5), path, c.getInt(7) % 1000, c.getInt(8))
                 }
             }

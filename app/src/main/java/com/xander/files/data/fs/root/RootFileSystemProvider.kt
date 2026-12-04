@@ -1,5 +1,7 @@
 package com.xander.files.data.fs.root
 
+import com.xander.files.L
+import com.xander.files.R
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.io.SuFile
 import com.topjohnwu.superuser.io.SuFileInputStream
@@ -55,10 +57,10 @@ class RootFileSystemProvider @Inject constructor() : PosixFileSystemProvider {
             val err = (r.err + r.out).joinToString("\n")
             when {
                 err.contains("No such file") -> throw FsException.NotFound(path)
-                err.contains("Read-only file system") -> throw FsException.Generic("Read-only file system. Remount as R/W first.")
+                err.contains("Read-only file system") -> throw FsException.Generic(L.s(R.string.m_root_ro))
                 err.contains("No space") -> throw FsException.OutOfSpace()
                 err.contains("File exists") -> throw FsException.AlreadyExists(path)
-                else -> throw FsException.Generic(err.ifBlank { "Root command failed" })
+                else -> throw FsException.Generic(err.ifBlank { L.s(R.string.m_root_failed) })
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.xander.files.data.archive
 
+import com.xander.files.L
+import com.xander.files.R
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.model.FileHeader
@@ -30,7 +32,7 @@ data class ArchiveItem(
     val encrypted: Boolean,
 )
 
-class ArchivePasswordException(val wrong: Boolean) : IOException(if (wrong) "Wrong password" else "Password required")
+class ArchivePasswordException(val wrong: Boolean) : IOException(if (wrong) L.s(R.string.m_wrong_pw) else L.s(R.string.m_pw_required))
 class UnsupportedArchiveException(msg: String) : IOException(msg)
 
 object ArchiveFormats {
@@ -90,7 +92,7 @@ class ZipReader(private val file: File, password: CharArray?, charset: Charset?)
     private val zip = ZipFile(file, password).apply { if (charset != null) setCharset(charset) }
     override val randomAccess = true
     private val headers: List<FileHeader> by lazy {
-        try { zip.fileHeaders } catch (e: ZipException) { throw IOException("Not a valid ZIP archive: ${e.message}", e) }
+        try { zip.fileHeaders } catch (e: ZipException) { throw IOException(L.s(R.string.m_bad_zip, e.message), e) }
     }
 
     override fun items(): List<ArchiveItem> = headers.map {
@@ -179,7 +181,7 @@ class StreamArchiveReader(private val file: File, private val format: ArchiveFor
             ArchiveFormat.TAR_BZ2, ArchiveFormat.BZ2 -> BZip2CompressorInputStream(raw, true)
             ArchiveFormat.TAR_XZ, ArchiveFormat.XZ -> XZCompressorInputStream(raw, true)
             ArchiveFormat.LZMA -> LZMACompressorInputStream(raw)
-            else -> throw UnsupportedArchiveException("Unsupported format")
+            else -> throw UnsupportedArchiveException(L.s(R.string.m_unsupported_format))
         }
     }
 
@@ -243,7 +245,7 @@ object ArchiveReaders {
             ArchiveFormat.TAR, ArchiveFormat.TAR_GZ, ArchiveFormat.TAR_BZ2, ArchiveFormat.TAR_XZ,
             ArchiveFormat.GZ, ArchiveFormat.BZ2, ArchiveFormat.XZ, ArchiveFormat.LZMA -> StreamArchiveReader(file, f)
             ArchiveFormat.RAR -> throw UnsupportedArchiveException("RAR archives are not supported")
-            ArchiveFormat.UNKNOWN -> throw UnsupportedArchiveException("Unknown archive format")
+            ArchiveFormat.UNKNOWN -> throw UnsupportedArchiveException(L.s(R.string.m_unknown_archive))
         }
     }
 }

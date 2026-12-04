@@ -1,5 +1,6 @@
 package com.xander.files.ui.library
 
+import com.xander.files.L
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
@@ -151,7 +152,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun copy(cut: Boolean) = viewModelScope.launch {
-        clipboard.add(if (cut) ClipOp.CUT else ClipOp.COPY, selection.value.toList()); events.send("Added to clipboard"); clear()
+        clipboard.add(if (cut) ClipOp.CUT else ClipOp.COPY, selection.value.toList()); events.send(L.s(R.string.m_added_clipboard)); clear()
     }
 
     /** Moves the selection into a private folder that gallery apps skip (.nomedia). */
@@ -159,7 +160,7 @@ class LibraryViewModel @Inject constructor(
         val dir = java.io.File(android.os.Environment.getExternalStorageDirectory(), "Xander Private").apply { mkdirs() }
         runCatching { java.io.File(dir, ".nomedia").createNewFile() }
         val sel = selected()
-        transfers.enqueue(TransferRequest(TransferType.MOVE, sel.map { it.path.toString() }, FsPath.local(dir.path).toString(), "Moving ${sel.size} item(s) to Xander Private"))
+        transfers.enqueue(TransferRequest(TransferType.MOVE, sel.map { it.path.toString() }, FsPath.local(dir.path).toString(), L.s(R.string.m_moving_private, sel.size)))
         raw = raw.filter { it.path !in selection.value }; clear(); apply()
     }
 
@@ -169,7 +170,7 @@ class LibraryViewModel @Inject constructor(
         val sel = selected()
         val toBin = !permanent && settings.value.recycleBinEnabled
         transfers.enqueue(TransferRequest(if (toBin) TransferType.RECYCLE else TransferType.DELETE, sel.map { it.path.toString() }, null,
-            "Deleting ${sel.size} item(s)"))
+            L.s(R.string.m_deleting_n, sel.size)))
         raw = raw.filter { it.path !in selection.value }; clear(); apply()
     }
 }

@@ -1,5 +1,7 @@
 package com.xander.files.data.analyzer
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -104,7 +106,7 @@ class StorageAnalyzer @Inject constructor(
         val unreadable = ArrayList<Pair<FsPath, String>>()
         val local = provider as? com.xander.files.data.fs.local.LocalFileSystemProvider
         fun listOf(p: FsPath): List<FileEntry> = try { kotlinx.coroutines.runBlocking { local?.listForWalk(p) ?: provider.list(p) } }
-            catch (e: Exception) { unreadable += p to (com.xander.files.domain.fs.FsException.wrap(e).message ?: "Cannot read"); emptyList() }
+            catch (e: Exception) { unreadable += p to (com.xander.files.domain.fs.FsException.wrap(e).message ?: L.s(R.string.m_cant_read)); emptyList() }
         stack.add(Frame(root, listOf(root)))
         val visitedChildren = HashSet<FsPath>()
         while (stack.isNotEmpty()) {

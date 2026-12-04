@@ -1,5 +1,7 @@
 package com.xander.files.data.transfer
 
+import com.xander.files.L
+import com.xander.files.R
 import com.xander.files.domain.fs.Capability
 import com.xander.files.domain.fs.FileEntry
 import com.xander.files.domain.fs.FileSystemProvider
@@ -186,7 +188,7 @@ class CopyEngine @Inject constructor(private val registry: FileSystemRegistry) {
                 }
                 // A stream that ends early (dropped connection) must not count as a finished copy: a move would then
                 // delete the source. Sizes of 0 or less mean "unknown" for some backends.
-                if (src.size > 0 && copied != src.size) throw FsException.NetworkLost(java.io.IOException("Copied $copied of ${src.size} bytes of ${src.name}"))
+                if (src.size > 0 && copied != src.size) throw FsException.NetworkLost(java.io.IOException(L.s(R.string.m_short_copy, copied, src.size, src.name)))
                 return
             } catch (e: Exception) {
                 val fe = FsException.wrap(e, src.path)

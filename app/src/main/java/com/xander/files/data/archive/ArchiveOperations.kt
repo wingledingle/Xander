@@ -1,5 +1,7 @@
 package com.xander.files.data.archive
 
+import com.xander.files.L
+import com.xander.files.R
 import android.content.Context
 import com.xander.files.data.crypto.FileCrypto
 import com.xander.files.data.crypto.NotEncryptedException
@@ -30,7 +32,7 @@ class ExtractOperation @Inject constructor(
     private val engine: CopyEngine,
 ) : TransferOperation {
     override suspend fun run(sources: List<FsPath>, destination: FsPath?, ctx: TransferContext) {
-        val dest = destination ?: throw FsException.Generic("No destination")
+        val dest = destination ?: throw FsException.Generic(L.s(R.string.m_no_dest))
         val dstP = registry.provider(dest)
         for (src in sources) {
             ctx.checkpoint()
@@ -104,7 +106,7 @@ class CompressOperation @Inject constructor(
     private val registry: FileSystemRegistry,
 ) : TransferOperation {
     override suspend fun run(sources: List<FsPath>, destination: FsPath?, ctx: TransferContext) {
-        val dest = destination ?: throw FsException.Generic("No destination")
+        val dest = destination ?: throw FsException.Generic(L.s(R.string.m_no_dest))
         val dstP = registry.provider(dest)
         val format = runCatching { OutFormat.valueOf(ctx.options.archiveFormat.uppercase()) }.getOrDefault(OutFormat.ZIP)
         val writer = ArchiveWriter(registry)
@@ -153,7 +155,7 @@ class EncryptOperation @Inject constructor(private val registry: FileSystemRegis
             } catch (e: Throwable) { runCatching { p.delete(out) }; throw e }
             // Before the only plain copy goes, prove the encrypted file decrypts back to exactly the original.
             if (ctx.options.deleteOriginal) {
-                if (!decryptsTo(p, out, f, pwd)) throw FsException.Generic("Couldn't verify ${out.name}, so ${f.name} was kept")
+                if (!decryptsTo(p, out, f, pwd)) throw FsException.Generic(L.s(R.string.m_verify_kept, out.name, f.name))
                 p.delete(f)
             }
         }

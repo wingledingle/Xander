@@ -90,7 +90,8 @@ fun ServerScreen(onBack: () -> Unit, vm: ServerViewModel = hiltViewModel()) {
     var pickRoot by remember { mutableStateOf(false) }
     var charsetDialog by remember { mutableStateOf(false) }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    // Ask only when a server is switched on: its notification is the way to stop it from outside the app.
+    val askNotif = { if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS) }
     val ip = st.addresses.firstOrNull()
     val credentialsOk = s.serverAnonymous || s.serverPassword.isNotEmpty()
     val locked = st.anyRunning
@@ -105,8 +106,8 @@ fun ServerScreen(onBack: () -> Unit, vm: ServerViewModel = hiltViewModel()) {
             if (!credentialsOk) Text(stringResource(R.string.server_password_needed), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
 
             ServerCard(stringResource(R.string.ftp_server), st.ftpRunning, ip?.let { "ftp://$it:${st.ftpPort.takeIf { p -> p > 0 } ?: s.serverPort}" },
-                if (st.ftpClients > 0) stringResource(R.string.server_clients, st.ftpClients) else null, enabled = credentialsOk) { vm.toggle(ServerKind.FTP, it) }
-            ServerCard(stringResource(R.string.web_server), st.httpRunning, ip?.let { "http://$it:${st.httpPort.takeIf { p -> p > 0 } ?: s.httpServerPort}" }, null, enabled = credentialsOk) { vm.toggle(ServerKind.HTTP, it) }
+                if (st.ftpClients > 0) stringResource(R.string.server_clients, st.ftpClients) else null, enabled = credentialsOk) { if (it) askNotif(); vm.toggle(ServerKind.FTP, it) }
+            ServerCard(stringResource(R.string.web_server), st.httpRunning, ip?.let { "http://$it:${st.httpPort.takeIf { p -> p > 0 } ?: s.httpServerPort}" }, null, enabled = credentialsOk) { if (it) askNotif(); vm.toggle(ServerKind.HTTP, it) }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

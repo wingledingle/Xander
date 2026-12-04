@@ -1,5 +1,7 @@
 package com.xander.files.data.net.smb
 
+import com.xander.files.L
+import com.xander.files.R
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.msfscc.fileinformation.FileAllInformation
@@ -100,13 +102,13 @@ class SmbFileSystemProvider @Inject constructor(private val connections: Connect
         val api = e as? SMBApiException ?: e.cause as? SMBApiException
         if (api != null) return when (api.status) {
             NtStatus.STATUS_OBJECT_NAME_NOT_FOUND, NtStatus.STATUS_OBJECT_PATH_NOT_FOUND, NtStatus.STATUS_NO_SUCH_FILE, NtStatus.STATUS_BAD_NETWORK_NAME ->
-                path?.let { FsException.NotFound(it) } ?: FsException.Generic(api.message ?: "Not found")
+                path?.let { FsException.NotFound(it) } ?: FsException.Generic(api.message ?: L.s(R.string.m_not_found))
             NtStatus.STATUS_ACCESS_DENIED -> FsException.PermissionDenied(path, e)
             NtStatus.STATUS_LOGON_FAILURE, NtStatus.STATUS_ACCOUNT_DISABLED, NtStatus.STATUS_PASSWORD_EXPIRED ->
                 FsException.AuthRequired(authority ?: "", e)
             NtStatus.STATUS_OBJECT_NAME_COLLISION -> path?.let { FsException.AlreadyExists(it) } ?: FsException.Generic("Exists")
             NtStatus.STATUS_DISK_FULL -> FsException.OutOfSpace(e)
-            NtStatus.STATUS_DIRECTORY_NOT_EMPTY -> FsException.Generic("Folder not empty")
+            NtStatus.STATUS_DIRECTORY_NOT_EMPTY -> FsException.Generic(L.s(R.string.m_folder_not_empty))
             else -> FsException.Generic("SMB: ${api.status}", e)
         }
         if (e is com.hierynomus.protocol.transport.TransportException || e is java.io.IOException && e.cause is java.net.SocketException) {
@@ -138,7 +140,7 @@ class SmbFileSystemProvider @Inject constructor(private val connections: Connect
             val shares = runCatching { ShareEnumerator.list(p.session, p.conn.host) }.getOrElse {
                 // Some servers block SRVSVC for guests; fall back to the share in the connection's remote path.
                 val s = p.conn.remotePath.trim('/').substringBefore('/')
-                if (s.isEmpty()) throw FsException.Generic("Could not list shares. Enter the share name in the connection settings.") else listOf(ShareEnumerator.Share(s, "", 0))
+                if (s.isEmpty()) throw FsException.Generic(L.s(R.string.m_smb_shares)) else listOf(ShareEnumerator.Share(s, "", 0))
             }
             shares.map { FileEntry(dir.child(it.name), true, canWrite = false) }
         } else {

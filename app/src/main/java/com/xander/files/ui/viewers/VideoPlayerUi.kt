@@ -1,5 +1,6 @@
 package com.xander.files.ui.viewers
 
+import com.xander.files.L
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
@@ -103,9 +104,10 @@ import com.xander.files.ui.common.Format
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private enum class Fit(val mode: Int, val label: String) {
-    FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT, "Fit"), FILL(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, "Crop"),
-    STRETCH(AspectRatioFrameLayout.RESIZE_MODE_FILL, "Stretch")
+private enum class Fit(val mode: Int, private val res: Int) {
+    FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT, R.string.m_fit), FILL(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, R.string.m_crop),
+    STRETCH(AspectRatioFrameLayout.RESIZE_MODE_FILL, R.string.m_stretch);
+    val label get() = L.s(res)
 }
 
 @OptIn(UnstableApi::class)
@@ -322,7 +324,7 @@ fun VideoPlayerScreen(onBack: () -> Unit, castButton: @Composable () -> Unit = {
                         ToolMenu(Icons.Filled.Subtitles, stringResource(R.string.subtitles), menu == "subs", { menu = if (it) "subs" else null; poke() }, vm.textTracks())
                         ToolMenu(Icons.Filled.Audiotrack, stringResource(R.string.audio_track), menu == "audio", { menu = if (it) "audio" else null; poke() }, vm.audioTracks())
                         ToolChip(Icons.Filled.AspectRatio, fit.label) { fit = Fit.entries[(fit.ordinal + 1) % Fit.entries.size]; zoom = 1f; flash(fit.label); poke() }
-                        ToolChip(Icons.Filled.ScreenRotation, when (orientationLock) { 1 -> "Landscape"; 2 -> "Portrait"; else -> "Auto" }) {
+                        ToolChip(Icons.Filled.ScreenRotation, when (orientationLock) { 1 -> L.s(R.string.m_landscape); 2 -> L.s(R.string.m_portrait); else -> L.s(R.string.m_auto) }) {
                             orientationLock = (orientationLock + 1) % 3
                             activity?.requestedOrientation = when (orientationLock) { 1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE; 2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT; else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR }
                             poke()
