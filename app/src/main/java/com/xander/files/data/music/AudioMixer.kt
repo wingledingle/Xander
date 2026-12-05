@@ -49,6 +49,22 @@ class AudioMixer @Inject constructor(
     val layers: StateFlow<List<SoundLayer>> = _layers
     private var nextId = 1
 
+    /** Notification-shade controls for the layers: play/pause all, stop. Also the foreground notification of [MixService]. */
+    val controls by lazy {
+        com.xander.files.data.media.MediaControls(context, "layers", MixService.NOTIF_ID,
+            onPlay = { playAll(true) }, onPause = { playAll(false) }, onStop = { clear() })
+    }
+    @android.annotation.SuppressLint("MissingPermission") // media-session notification: exempt from POST_NOTIFICATIONS
+    private fun refresh() {
+        if (players.isNotEmpty()) runCatching { context.getSystemService(android.app.NotificationManager::class.java).notify(MixService.NOTIF_ID, notification()) }
+    }
+
+    fun notification(): android.app.Notification {
+        val n = _layers.value.size
+        return controls.notification(context.resources.getQuantityString(R.plurals.sound_layers_playing, n, n),
+            _layers.value.joinToString(", ") { it.title }, _layers.value.any { it.playing })
+    }
+
     fun add(path: FsPath, title: String) = add(FsUri.of(path), title)
 
     @OptIn(UnstableApi::class)
@@ -60,7 +76,7 @@ class AudioMixer @Inject constructor(
             .build()
         p.setMediaItem(MediaItem.fromUri(uri))
         p.repeatMode = Player.REPEAT_MODE_ONE
-        p.addListener(object : Player.Listener { override fun onIsPlayingChanged(isPlaying: Boolean) = update(id) { it.copy(playing = isPlaying) } })
+        p.addListener(object : Player.Listener { override fun onIsPlayingChanged(isPlaying: Boolean) { update(id) { it.copy(playing = isPlaying) }; refresh() } })
         p.prepare(); p.play()
         players[id] = p
         _layers.value = _layers.value + SoundLayer(id, title, true, 1f, true)
@@ -83,26 +99,15 @@ class AudioMixer @Inject constructor(
     fun clear() = players.keys.toList().forEach(::remove)
 }
 
-/** Foreground service that keeps sound layers playing in the background, with a "Stop" action. */
+/** Foreground service that keeps sound layers playing in the background; its notification has play/pause and stop. */
 class MixService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val mixer = dagger.hilt.android.EntryPointAccessors.fromApplication(applicationContext, Deps::class.java).mixer()
-        if (intent?.action == ACTION_STOP) { mixer.clear(); stopSelf(); return START_NOT_STICKY }
         val n = intent?.getIntExtra(EXTRA_COUNT, 0) ?: 0
         if (n == 0) { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
-        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.sound_layers), NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "nowplaying")
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val stop = PendingIntent.getService(this, 2, Intent(this, MixService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(resources.getQuantityString(R.plurals.sound_layers_playing, n, n))
-            .setContentIntent(open).setOngoing(true).setSilent(true)
-            .addAction(0, getString(R.string.stop), stop).build()
-        ServiceCompat.startForeground(this, NOTIF_ID, notification, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+        ServiceCompat.startForeground(this, NOTIF_ID, mixer.notification(), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
         return START_NOT_STICKY
     }
 
@@ -111,9 +116,7 @@ class MixService : Service() {
     interface Deps { fun mixer(): AudioMixer }
 
     companion object {
-        private const val CHANNEL = "sound_layers"
-        private const val NOTIF_ID = 4311
-        private const val ACTION_STOP = "com.xander.files.mix.STOP"
+        const val NOTIF_ID = 4311
         private const val EXTRA_COUNT = "count"
         fun sync(c: Context, count: Int) {
             val i = Intent(c, MixService::class.java).putExtra(EXTRA_COUNT, count)

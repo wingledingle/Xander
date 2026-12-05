@@ -794,4 +794,22 @@
     <string name="cat_ebooks">Электронные книги</string>
     <string name="cat_encrypted">Зашифрованные</string>
     <string name="cat_other">Прочее</string>
+    <string name="m_sort_title">Название</string>
+    <string name="m_sort_artist">Исполнитель</string>
+    <string name="m_sort_album">Альбом</string>
+    <string name="m_sort_duration">Длительность</string>
+    <string name="m_sort_count">Больше всего треков</string>
+    <string name="m_sort_recent">Недавно изменённые</string>
+    <string name="m_genres">Жанры</string>
+    <string name="m_unknown_genre">Неизвестный жанр</string>
+    <string name="m_unknown_album">Неизвестный альбом</string>
+    <string name="m_search_music">Поиск треков, исполнителей, альбомов</string>
+    <string name="m_no_matches">Ничего не найдено</string>
+    <string name="m_playback_channel">Управление воспроизведением</string>
+    <plurals name="m_n_songs">
+        <item quantity="one">%d трек</item>
+        <item quantity="few">%d трека</item>
+        <item quantity="many">%d треков</item>
+        <item quantity="other">%d трека</item>
+    </plurals>
 </resources>

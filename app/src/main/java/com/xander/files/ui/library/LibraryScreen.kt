@@ -98,6 +98,7 @@ class LibraryViewModel @Inject constructor(
     private val launcher: com.xander.files.data.open.ViewerLauncher,
     private val nsfw: com.xander.files.data.nsfw.NsfwRepository,
     private val settingsRepo: SettingsRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
     val kind: LibraryKind = LibraryKind.valueOf(saved.get<String>("kind") ?: LibraryKind.IMAGES.name)
     val items = MutableStateFlow<List<FileEntry>>(emptyList())
@@ -110,6 +111,19 @@ class LibraryViewModel @Inject constructor(
     private var raw: List<FileEntry> = emptyList()
 
     init { load() }
+
+    /** Videos only: length per path, from Android's media database (it reads it from each file when scanning). */
+    val durations = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private suspend fun videoDurations(): Map<String, Long> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val out = HashMap<String, Long>()
+        runCatching {
+            appContext.contentResolver.query(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(android.provider.MediaStore.Video.Media.DATA, android.provider.MediaStore.Video.Media.DURATION), null, null, null)?.use { c ->
+                while (c.moveToNext()) { val p = c.getString(0) ?: continue; val d = c.getLong(1); if (d > 0) out[p] = d }
+            }
+        }
+        out
+    }
 
     /** Adult list only: per-file class probabilities, shown under each row. */
     val scores = MutableStateFlow<Map<String, com.xander.files.data.db.NsfwScoreEntity>>(emptyMap())
@@ -124,6 +138,7 @@ class LibraryViewModel @Inject constructor(
         // thousands of photos on the main thread froze the Images screen for seconds. The indexer prunes deleted files.
         raw = repo.files(kind)
         if (kind == LibraryKind.ADULT) scores.value = nsfw.scoresFor(raw.map { it.path.path })
+        if (kind == LibraryKind.VIDEOS) durations.value = videoDurations()
         apply().join(); loading.value = false
     }
 
@@ -227,6 +242,7 @@ fun LibraryScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Librar
         )
     }) { pad ->
         val scores by vm.scores.collectAsStateWithLifecycle()
+        val durations by vm.durations.collectAsStateWithLifecycle()
     Column(Modifier.padding(pad).fillMaxSize()) {
     if (vm.kind == LibraryKind.ADULT) {
         var t by remember(settings.nsfwThreshold) { mutableStateOf(settings.nsfwThreshold.toFloat()) }
@@ -245,7 +261,8 @@ fun LibraryScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Librar
                 items.isEmpty() -> EmptyState(Icons.Filled.SearchOff, stringResource(R.string.library_empty))
                 grid -> LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize()) {
                     items(items, key = { it.path.toString() }) { e ->
-                        FileGridCell(e, e.path in sel, settings.showExtensions, settings.thumbnails, onClick = { vm.open(e) }, onLongClick = { vm.toggle(e) })
+                        FileGridCell(e, e.path in sel, settings.showExtensions, settings.thumbnails, onClick = { vm.open(e) }, onLongClick = { vm.toggle(e) },
+                            badge = durations[e.path.path]?.let { com.xander.files.ui.common.Format.duration(it / 1000) })
                     }
                 }
                 else -> LazyColumn(Modifier.fillMaxSize()) {

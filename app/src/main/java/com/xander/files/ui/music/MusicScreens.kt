@@ -1,6 +1,36 @@
 package com.xander.files.ui.music
 
 import com.xander.files.L
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconToggleButton
@@ -95,19 +125,38 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class SongSort(val label: Int) { DATE(R.string.sort_date), TITLE(R.string.m_sort_title), ARTIST(R.string.m_sort_artist), ALBUM(R.string.m_sort_album), DURATION(R.string.m_sort_duration) }
+enum class GroupSort(val label: Int) { NAME(R.string.sort_name), COUNT(R.string.m_sort_count), RECENT(R.string.m_sort_recent) }
+
 @HiltViewModel
 class MusicViewModel @Inject constructor(private val lib: MusicLibrary, val player: MusicController, val mixer: com.xander.files.data.music.AudioMixer) : ViewModel() {
+    private val prefs = MusicController.prefs(lib.context)
     val songs = MutableStateFlow<List<Song>>(emptyList())
     val albums = MutableStateFlow<List<Album>>(emptyList())
     val artists = MutableStateFlow<List<Artist>>(emptyList())
+    val genres = MutableStateFlow<List<com.xander.files.data.music.Genre>>(emptyList())
     val folders = MutableStateFlow<List<MusicFolder>>(emptyList())
+    val loading = MutableStateFlow(true)
     val playlists = lib.playlistFlow.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val state = player.state
+    // Newest first by default, like the file browser.
+    val songSort = MutableStateFlow(runCatching { SongSort.valueOf(prefs.getString("song_sort", null)!!) }.getOrDefault(SongSort.DATE))
+    val groupSort = MutableStateFlow(runCatching { GroupSort.valueOf(prefs.getString("group_sort", null)!!) }.getOrDefault(GroupSort.NAME))
+    fun setSongSort(s: SongSort) { songSort.value = s; prefs.edit().putString("song_sort", s.name).apply() }
+    fun setGroupSort(s: GroupSort) { groupSort.value = s; prefs.edit().putString("group_sort", s.name).apply() }
 
     init { player.connect(); load(false) }
 
     fun load(refresh: Boolean) = viewModelScope.launch {
-        songs.value = lib.songs(refresh); albums.value = lib.albums(); artists.value = lib.artists(); folders.value = lib.folders()
+        loading.value = true
+        publish(lib.songs(refresh))
+        loading.value = false
+        // Then read tags of audio files Android hasn't indexed yet, and show them when done.
+        if (lib.scanMissing()) publish(lib.songs())
+    }
+
+    private suspend fun publish(all: List<Song>) {
+        songs.value = all; albums.value = lib.albums(); artists.value = lib.artists(); genres.value = lib.genres(); folders.value = lib.folders()
     }
 
     fun play(list: List<Song>, index: Int, shuffle: Boolean = false) = player.play(list.map(player::songItem), index, shuffle)
@@ -124,6 +173,31 @@ class MusicViewModel @Inject constructor(private val lib: MusicLibrary, val play
     fun removeFromPlaylist(id: Long, pos: Int) = viewModelScope.launch { lib.removeFromPlaylist(id, pos) }
 }
 
+/** Every word of the query must appear somewhere in the song's title, artist, album, genre or file name. */
+internal fun matches(q: List<String>, vararg fields: String) = q.all { w -> fields.any { it.contains(w, ignoreCase = true) } }
+internal fun words(q: String) = q.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+internal fun sortSongs(l: List<Song>, s: SongSort) = when (s) {
+    SongSort.DATE -> l.sortedByDescending { it.modified }
+    SongSort.TITLE -> l.sortedBy { it.title.lowercase() }
+    SongSort.ARTIST -> l.sortedWith(compareBy({ it.artist.lowercase() }, { it.album.lowercase() }, { it.track }))
+    SongSort.ALBUM -> l.sortedWith(compareBy({ it.album.lowercase() }, { it.track }))
+    SongSort.DURATION -> l.sortedByDescending { it.durationMs }
+}
+
+internal fun <T> sortGroups(l: List<T>, s: GroupSort, name: (T) -> String, songs: (T) -> List<Song>) = when (s) {
+    GroupSort.NAME -> l.sortedBy { name(it).lowercase() }
+    GroupSort.COUNT -> l.sortedByDescending { songs(it).size }
+    GroupSort.RECENT -> l.sortedByDescending { songs(it).maxOf { x -> x.modified } }
+}
+
+internal fun initial(s: String) = s.trim().firstOrNull()?.uppercaseChar()?.let { if (it.isLetter()) it.toString() else "#" } ?: "#"
+internal fun songLabel(s: Song, sort: SongSort) = when (sort) {
+    SongSort.DATE -> monthYear(s.modified)
+    SongSort.TITLE -> initial(s.title); SongSort.ARTIST -> initial(s.artist); SongSort.ALBUM -> initial(s.album)
+    SongSort.DURATION -> Format.duration(s.durationMs / 1000)
+}
+
 @Composable
 fun AlbumArt(path: FsPath?, size: Int, modifier: Modifier = Modifier) {
     val m = modifier.size(size.dp).clip(RoundedCornerShape((size / 8).dp))
@@ -133,32 +207,71 @@ fun AlbumArt(path: FsPath?, size: Int, modifier: Modifier = Modifier) {
         error = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Icon(Icons.Filled.MusicNote, null) } })
 }
 
-private enum class MusicTab(val label: Int) { SONGS(R.string.songs), ALBUMS(R.string.albums), ARTISTS(R.string.artists), FOLDERS(R.string.folders), PLAYLISTS(R.string.playlists) }
+private enum class MusicTab(val label: Int) { SONGS(R.string.songs), ARTISTS(R.string.artists), ALBUMS(R.string.albums), GENRES(R.string.m_genres), FOLDERS(R.string.folders), PLAYLISTS(R.string.playlists) }
+
+/** An opened artist, album, genre or folder. */
+private data class Detail(val title: String, val subtitle: String, val art: FsPath?, val songs: List<Song>, val byAlbum: Boolean = false, val keepOrder: Boolean = false)
 
 @Composable
 fun MusicScreen(onBack: () -> Unit, onNowPlaying: () -> Unit, vm: MusicViewModel = hiltViewModel()) {
     val songs by vm.songs.collectAsStateWithLifecycle()
     val albums by vm.albums.collectAsStateWithLifecycle()
     val artists by vm.artists.collectAsStateWithLifecycle()
+    val genres by vm.genres.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    var tab by remember { mutableStateOf(MusicTab.SONGS) }
-    var drill by remember { mutableStateOf<Pair<String, List<Song>>?>(null) }
+    val songSort by vm.songSort.collectAsStateWithLifecycle()
+    val groupSort by vm.groupSort.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(MusicTab.SONGS) }
+    var detail by remember { mutableStateOf<Detail?>(null) }
     var openPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
     var addTarget by remember { mutableStateOf<List<Song>?>(null) }
     var newPlaylist by remember { mutableStateOf<List<Song>?>(null) }
-    androidx.activity.compose.BackHandler(enabled = drill != null || openPlaylist != null) { drill = null; openPlaylist = null }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sortMenu by remember { mutableStateOf(false) }
+    val inner = detail != null || openPlaylist != null
+    androidx.activity.compose.BackHandler(enabled = inner || searching) {
+        when { detail != null -> detail = null; openPlaylist != null -> openPlaylist = null; else -> { searching = false; query = "" } }
+    }
+    val unknownAlbum = stringResource(R.string.m_unknown_album)
+    fun albumDetail(a: Album) = Detail(a.title.ifEmpty { unknownAlbum }, listOfNotNull(a.artist, a.year.takeIf { it > 0 }?.toString()).joinToString(" · "), a.songs.first().fsPath, a.songs, keepOrder = true)
+    fun artistDetail(a: Artist) = Detail(a.name, "", a.songs.first().fsPath, a.songs.sortedWith(compareBy({ it.album.lowercase() }, { it.track }, { it.title.lowercase() })), byAlbum = true, keepOrder = true)
 
     Scaffold(
         topBar = {
             Column {
                 TopAppBar(
-                    navigationIcon = { IconButton(onClick = { if (drill != null || openPlaylist != null) { drill = null; openPlaylist = null } else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                    title = { Text(drill?.first ?: openPlaylist?.name ?: stringResource(R.string.music)) },
-                    actions = { IconButton(onClick = { val l = drill?.second ?: songs; vm.play(l, 0, shuffle = true) }) { Icon(Icons.Filled.Shuffle, stringResource(R.string.shuffle)) } }
+                    navigationIcon = { IconButton(onClick = { when { detail != null -> detail = null; openPlaylist != null -> openPlaylist = null; searching -> { searching = false; query = "" }; else -> onBack() } }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                    title = {
+                        if (searching && !inner) {
+                            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                            TextField(query, { query = it }, placeholder = { Text(stringResource(R.string.m_search_music)) }, singleLine = true,
+                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
+                                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.clear)) } },
+                                modifier = Modifier.fillMaxWidth().focusRequester(focus))
+                            LaunchedEffect(Unit) { focus.requestFocus() }
+                        } else Text(detail?.title ?: openPlaylist?.name ?: stringResource(R.string.music), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    actions = {
+                        if (!inner && !searching) IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, stringResource(R.string.search)) }
+                        if (!inner && tab != MusicTab.PLAYLISTS) Box {
+                            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort)) }
+                            DropdownMenu(sortMenu, { sortMenu = false }) {
+                                if (tab == MusicTab.SONGS || searching) SongSort.entries.forEach { o ->
+                                    DropdownMenuItem(text = { Text(stringResource(o.label)) }, onClick = { vm.setSongSort(o); sortMenu = false },
+                                        trailingIcon = { if (o == songSort) Icon(Icons.Filled.Check, null) })
+                                } else GroupSort.entries.forEach { o ->
+                                    DropdownMenuItem(text = { Text(stringResource(o.label)) }, onClick = { vm.setGroupSort(o); sortMenu = false },
+                                        trailingIcon = { if (o == groupSort) Icon(Icons.Filled.Check, null) })
+                                }
+                            }
+                        }
+                    }
                 )
-                if (drill == null && openPlaylist == null) PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
+                if (!inner && !searching) PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
                     MusicTab.entries.forEach { t -> Tab(tab == t, { tab = t }, text = { Text(stringResource(t.label)) }) }
                 }
             }
@@ -167,13 +280,45 @@ fun MusicScreen(onBack: () -> Unit, onNowPlaying: () -> Unit, vm: MusicViewModel
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             val pl = openPlaylist
+            val d = detail
             when {
-                drill != null -> SongList(drill!!.second, vm, onAddToPlaylist = { addTarget = it })
+                d != null -> DetailView(d, songSort, vm, onAddToPlaylist = { addTarget = it })
                 pl != null -> PlaylistDetail(pl, vm)
-                tab == MusicTab.SONGS -> if (songs.isEmpty()) EmptyState(Icons.Filled.MusicNote, stringResource(R.string.no_music)) else SongList(songs, vm, onAddToPlaylist = { addTarget = it })
-                tab == MusicTab.ALBUMS -> LazyColumn { items(albums, key = { it.id }) { a -> GroupRow(a.songs.first().fsPath, a.title.ifEmpty { "—" }, "${a.artist} · ${a.songs.size}") { drill = a.title to a.songs } } }
-                tab == MusicTab.ARTISTS -> LazyColumn { items(artists, key = { it.name }) { a -> GroupRow(a.songs.first().fsPath, a.name, stringResource(R.string.albums_songs, a.albums, a.songs.size)) { drill = a.name to a.songs.sortedWith(compareBy({ it.album }, { it.track })) } } }
-                tab == MusicTab.FOLDERS -> LazyColumn { items(folders, key = { it.path }) { f -> GroupRow(null, f.name, "${f.songs.size} · ${f.path}") { drill = f.name to f.songs } } }
+                loading && songs.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                songs.isEmpty() && tab != MusicTab.PLAYLISTS -> EmptyState(Icons.Filled.MusicNote, stringResource(R.string.no_music))
+                searching && query.isNotBlank() -> SearchResults(words(query), songs, artists, albums, songSort, vm,
+                    onArtist = { detail = artistDetail(it) }, onAlbum = { detail = albumDetail(it) }, onAddToPlaylist = { addTarget = it })
+                tab == MusicTab.SONGS -> Column {
+                    PlayHeader(pluralStringResource(R.plurals.m_n_songs, songs.size, songs.size), onPlay = { vm.play(sortSongs(songs, songSort), 0) }, onShuffle = { vm.play(songs, 0, shuffle = true) })
+                    SongList(remember(songs, songSort) { sortSongs(songs, songSort) }, vm, onAddToPlaylist = { addTarget = it }, label = { songLabel(it, songSort) })
+                }
+                tab == MusicTab.ARTISTS -> {
+                    val list = remember(artists, groupSort) { sortGroups(artists, groupSort, { it.name }, { it.songs }) }
+                    GroupList(list.size, { initial(list[it].name) }) { i ->
+                        val a = list[i]
+                        GroupRow(a.songs.first().fsPath, a.name, stringResource(R.string.albums_songs, a.albums, a.songs.size)) { detail = artistDetail(a) }
+                    }
+                }
+                tab == MusicTab.ALBUMS -> {
+                    val list = remember(albums, groupSort) { sortGroups(albums, groupSort, { it.title }, { it.songs }) }
+                    AlbumGrid(list, groupSort) { detail = albumDetail(it) }
+                }
+                tab == MusicTab.GENRES -> {
+                    val list = remember(genres, groupSort) { sortGroups(genres, groupSort, { it.name }, { it.songs }) }
+                    GroupList(list.size, { initial(list[it].name) }) { i ->
+                        val g = list[i]
+                        GroupRow(g.songs.first().fsPath, g.name, pluralStringResource(R.plurals.m_n_songs, g.songs.size, g.songs.size)) {
+                            detail = Detail(g.name, "", g.songs.first().fsPath, g.songs)
+                        }
+                    }
+                }
+                tab == MusicTab.FOLDERS -> {
+                    val list = remember(folders, groupSort) { sortGroups(folders, groupSort, { it.name }, { it.songs }) }
+                    GroupList(list.size, { initial(list[it].name) }) { i ->
+                        val f = list[i]
+                        GroupRow(null, f.name, "${f.songs.size} · ${f.path}") { detail = Detail(f.name, f.path, null, f.songs) }
+                    }
+                }
                 else -> LazyColumn {
                     item { TextButton(onClick = { newPlaylist = emptyList() }, modifier = Modifier.padding(8.dp)) { Icon(Icons.Filled.Add, null); Text(" " + stringResource(R.string.new_playlist)) } }
                     items(playlists, key = { it.id }) { p ->
@@ -199,35 +344,176 @@ fun MusicScreen(onBack: () -> Unit, onNowPlaying: () -> Unit, vm: MusicViewModel
 }
 
 @Composable
+private fun PlayHeader(text: String, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        TextButton(onClick = onPlay) { Icon(Icons.Filled.PlayArrow, null); Text(" " + stringResource(R.string.play)) }
+        TextButton(onClick = onShuffle) { Icon(Icons.Filled.Shuffle, null); Text(" " + stringResource(R.string.shuffle)) }
+    }
+}
+
+/**
+ * Draggable scrollbar on the right edge for long lists: drag to jump anywhere, with a bubble showing where you are
+ * (letter, month, or length, depending on the sort).
+ */
+@Composable
+private fun BoxScope.FastScroll(total: Int, first: () -> Int, visible: () -> Int, scrollTo: suspend (Int) -> Unit, label: (Int) -> String) {
+    if (total < 40) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var dragging by remember { mutableStateOf(false) }
+    var frac by remember { mutableFloatStateOf(0f) }
+    var height by remember { mutableIntStateOf(1) }
+    val index = { (frac * (total - 1)).toInt().coerceIn(0, total - 1) }
+    val shown = if (dragging) frac else (first().toFloat() / (total - visible()).coerceAtLeast(1)).coerceIn(0f, 1f)
+    val thumb = with(density) { 44.dp.toPx() }
+    Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(32.dp).onSizeChanged { height = it.height.coerceAtLeast(1) }
+        .pointerInput(total) {
+            fun jump(y: Float) { frac = (y / height).coerceIn(0f, 1f); val i = index(); scope.launch { scrollTo(i) } }
+            detectVerticalDragGestures(onDragStart = { dragging = true; jump(it.y) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { c, _ -> jump(c.position.y) }
+        }) {
+        Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, ((height - thumb) * shown).toInt()) }.padding(end = 3.dp)
+            .size(if (dragging) 8.dp else 5.dp, 44.dp).background(if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp)))
+    }
+    if (dragging) Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(-44.dp.roundToPx(), ((height - 64.dp.toPx()) * frac).toInt()) }
+        .heightIn(min = 64.dp).widthIn(min = 64.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(32.dp)).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) {
+        Text(label(index()), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+    }
+}
+
+@Composable
+private fun GroupList(count: Int, label: (Int) -> String, row: @Composable (Int) -> Unit) {
+    val st = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = st, modifier = Modifier.fillMaxSize()) { items(count) { row(it) } }
+        FastScroll(count, { st.firstVisibleItemIndex }, { st.layoutInfo.visibleItemsInfo.size }, { st.scrollToItem(it) }, label)
+    }
+}
+
+@Composable
+private fun AlbumGrid(list: List<Album>, sort: GroupSort, onOpen: (Album) -> Unit) {
+    val st = rememberLazyGridState()
+    val unknown = stringResource(R.string.m_unknown_album)
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Adaptive(150.dp), state = st, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
+            items(list.size, key = { list[it].id }) { i ->
+                val a = list[i]
+                Column(Modifier.padding(6.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpen(a) }.padding(4.dp)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f)) { AlbumArt(a.songs.first().fsPath, 160, Modifier.fillMaxSize()) }
+                    Text(a.title.ifEmpty { unknown }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    Text(a.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        FastScroll(list.size, { st.firstVisibleItemIndex }, { st.layoutInfo.visibleItemsInfo.size }, { st.scrollToItem(it) }) { i ->
+            if (sort == GroupSort.RECENT) monthYear(list[i].modified) else if (sort == GroupSort.COUNT) list[i].songs.size.toString() else initial(list[i].title)
+        }
+    }
+}
+
+private fun monthYear(ms: Long) = if (ms > 0) java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(ms)) else "—"
+
+@Composable
 private fun GroupRow(art: FsPath?, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AlbumArt(art, 48)
         Column(Modifier.padding(start = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun SongList(list: List<Song>, vm: MusicViewModel, onAddToPlaylist: (List<Song>) -> Unit) {
-    val state by vm.state.collectAsStateWithLifecycle()
-    LazyColumn {
-        itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
-            val current = state.path?.path == s.path
-            Row(Modifier.fillMaxWidth().combinedClickable(onClick = { vm.play(list, i) }, onLongClick = { onAddToPlaylist(listOf(s)) })
-                .padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                AlbumArt(s.fsPath, 44)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(s.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    Text("${s.artist} · ${Format.duration(s.durationMs / 1000)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-                IconButton(onClick = { vm.playNext(s) }) { Icon(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.play_next)) }
-                IconButton(onClick = { onAddToPlaylist(listOf(s)) }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.add_to_playlist)) }
-            }
+private fun SongRow(s: Song, current: Boolean, showAlbum: Boolean, vm: MusicViewModel, onClick: () -> Unit, onAddToPlaylist: (List<Song>) -> Unit) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { onAddToPlaylist(listOf(s)) })
+        .padding(start = 16.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        AlbumArt(s.fsPath, 44)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(s.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            Text(listOfNotNull(s.artist, s.album.takeIf { showAlbum && it.isNotEmpty() }, Format.duration(s.durationMs / 1000)).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        IconButton(onClick = { vm.playNext(s) }) { Icon(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.play_next)) }
+        IconButton(onClick = { onAddToPlaylist(listOf(s)) }) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.add_to_playlist)) }
     }
 }
+
+@Composable
+private fun SongList(list: List<Song>, vm: MusicViewModel, onAddToPlaylist: (List<Song>) -> Unit, label: (Song) -> String) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val st = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = st, modifier = Modifier.fillMaxSize()) {
+            itemsIndexed(list, key = { _, s -> s.id }) { i, s -> SongRow(s, state.path?.path == s.path, true, vm, { vm.play(list, i) }, onAddToPlaylist) }
+        }
+        FastScroll(list.size, { st.firstVisibleItemIndex }, { st.layoutInfo.visibleItemsInfo.size }, { st.scrollToItem(it) }) { label(list[it]) }
+    }
+}
+
+@Composable
+private fun DetailView(d: Detail, sort: SongSort, vm: MusicViewModel, onAddToPlaylist: (List<Song>) -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val songs = remember(d, sort) { if (d.keepOrder) d.songs else sortSongs(d.songs, sort) }
+    val total = remember(d) { d.songs.sumOf { it.durationMs } }
+    val unknown = stringResource(R.string.m_unknown_album)
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                AlbumArt(d.art, 112)
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(d.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (d.subtitle.isNotEmpty()) Text(d.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(pluralStringResource(R.plurals.m_n_songs, songs.size, songs.size) + " · " + Format.duration(total / 1000),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.padding(top = 8.dp)) {
+                        FilledTonalButton(onClick = { vm.play(songs, 0) }) { Icon(Icons.Filled.PlayArrow, null); Text(" " + stringResource(R.string.play)) }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = { vm.play(songs, 0, shuffle = true) }) { Icon(Icons.Filled.Shuffle, null) }
+                    }
+                }
+            }
+        }
+        songs.forEachIndexed { i, s ->
+            if (d.byAlbum && (i == 0 || songs[i - 1].album != s.album)) item(key = "h$i") {
+                Text(s.album.ifEmpty { unknown }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+            }
+            item(key = s.id) { SongRow(s, state.path?.path == s.path, !d.byAlbum && !d.keepOrder, vm, { vm.play(songs, i) }, onAddToPlaylist) }
+        }
+        item { Box(Modifier.padding(24.dp)) }
+    }
+}
+
+/** Search across the whole library: matching artists and albums first, then every matching song. */
+@Composable
+private fun SearchResults(q: List<String>, songs: List<Song>, artists: List<Artist>, albums: List<Album>, sort: SongSort, vm: MusicViewModel,
+                          onArtist: (Artist) -> Unit, onAlbum: (Album) -> Unit, onAddToPlaylist: (List<Song>) -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val hitSongs = remember(q, songs, sort) { sortSongs(songs.filter { matches(q, it.title, it.artist, it.album, it.genre, it.path.substringAfterLast('/')) }, sort) }
+    val hitArtists = remember(q, artists) { artists.filter { matches(q, it.name) }.sortedByDescending { it.songs.size } }
+    val hitAlbums = remember(q, albums) { albums.filter { matches(q, it.title, it.artist) }.sortedByDescending { it.songs.size } }
+    if (hitSongs.isEmpty() && hitArtists.isEmpty() && hitAlbums.isEmpty()) { EmptyState(Icons.Filled.SearchOff, stringResource(R.string.m_no_matches)); return }
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (hitArtists.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.artists)) }
+            items(hitArtists.take(8), key = { "a" + it.name }) { a -> GroupRow(a.songs.first().fsPath, a.name, stringResource(R.string.albums_songs, a.albums, a.songs.size)) { onArtist(a) } }
+        }
+        if (hitAlbums.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.albums)) }
+            items(hitAlbums.take(8), key = { "b" + it.id }) { a -> GroupRow(a.songs.first().fsPath, a.title.ifEmpty { "—" }, "${a.artist} · ${a.songs.size}") { onAlbum(a) } }
+        }
+        if (hitSongs.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.songs) + " · " + hitSongs.size) }
+            itemsIndexed(hitSongs, key = { _, s -> s.id }) { i, s -> SongRow(s, state.path?.path == s.path, true, vm, { vm.play(hitSongs, i) }, onAddToPlaylist) }
+        }
+        item { Box(Modifier.padding(24.dp)) }
+    }
+}
+
+@Composable
+private fun SectionTitle(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
 
 @Composable
 private fun PlaylistDetail(p: PlaylistEntity, vm: MusicViewModel) {
@@ -338,6 +624,14 @@ fun NowPlayingScreen(onBack: () -> Unit, castButton: @Composable () -> Unit = {}
                     Icon(if (s.repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, stringResource(R.string.repeat),
                         tint = if (s.repeat != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+            val volume by vm.player.volume.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                IconButton(onClick = { vm.player.setVolume(if (volume > 0f) 0f else 1f) }) {
+                    Icon(if (volume > 0f) Icons.AutoMirrored.Filled.VolumeDown else Icons.AutoMirrored.Filled.VolumeOff, stringResource(R.string.volume))
+                }
+                Slider(value = volume, onValueChange = { vm.player.setVolume(it) }, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, null, Modifier.padding(start = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val focus by vm.player.focus.collectAsStateWithLifecycle()
             FilterChip(selected = focus, onClick = { vm.player.setAudioFocus(!focus) }, label = { Text(stringResource(R.string.pause_other_audio)) },

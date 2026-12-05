@@ -800,4 +800,24 @@
     <string name="cat_ebooks">كتب إلكترونية</string>
     <string name="cat_encrypted">مشفّرة</string>
     <string name="cat_other">أخرى</string>
+    <string name="m_sort_title">العنوان</string>
+    <string name="m_sort_artist">الفنان</string>
+    <string name="m_sort_album">الألبوم</string>
+    <string name="m_sort_duration">المدة</string>
+    <string name="m_sort_count">الأكثر أغانيَ</string>
+    <string name="m_sort_recent">المعدّلة مؤخرًا</string>
+    <string name="m_genres">الأنواع</string>
+    <string name="m_unknown_genre">نوع غير معروف</string>
+    <string name="m_unknown_album">ألبوم غير معروف</string>
+    <string name="m_search_music">ابحث عن أغانٍ وفنانين وألبومات</string>
+    <string name="m_no_matches">لا توجد نتائج</string>
+    <string name="m_playback_channel">عناصر التحكم في التشغيل</string>
+    <plurals name="m_n_songs">
+        <item quantity="zero">%d أغنية</item>
+        <item quantity="one">أغنية واحدة</item>
+        <item quantity="two">أغنيتان</item>
+        <item quantity="few">%d أغانٍ</item>
+        <item quantity="many">%d أغنية</item>
+        <item quantity="other">%d أغنية</item>
+    </plurals>
 </resources>

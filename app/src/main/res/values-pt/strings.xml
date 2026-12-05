@@ -790,4 +790,20 @@
     <string name="cat_ebooks">E-books</string>
     <string name="cat_encrypted">Criptografados</string>
     <string name="cat_other">Outros</string>
+    <string name="m_sort_title">Título</string>
+    <string name="m_sort_artist">Artista</string>
+    <string name="m_sort_album">Álbum</string>
+    <string name="m_sort_duration">Duração</string>
+    <string name="m_sort_count">Mais músicas</string>
+    <string name="m_sort_recent">Alterados recentemente</string>
+    <string name="m_genres">Gêneros</string>
+    <string name="m_unknown_genre">Gênero desconhecido</string>
+    <string name="m_unknown_album">Álbum desconhecido</string>
+    <string name="m_search_music">Buscar músicas, artistas, álbuns</string>
+    <string name="m_no_matches">Nenhum resultado</string>
+    <string name="m_playback_channel">Controles de reprodução</string>
+    <plurals name="m_n_songs">
+        <item quantity="one">%d música</item>
+        <item quantity="other">%d músicas</item>
+    </plurals>
 </resources>

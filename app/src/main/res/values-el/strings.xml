@@ -788,4 +788,20 @@
     <string name="cat_ebooks">Ηλεκτρονικά βιβλία</string>
     <string name="cat_encrypted">Κρυπτογραφημένα</string>
     <string name="cat_other">Άλλα</string>
+    <string name="m_sort_title">Τίτλος</string>
+    <string name="m_sort_artist">Καλλιτέχνης</string>
+    <string name="m_sort_album">Άλμπουμ</string>
+    <string name="m_sort_duration">Διάρκεια</string>
+    <string name="m_sort_count">Περισσότερα τραγούδια</string>
+    <string name="m_sort_recent">Πρόσφατα αλλαγμένα</string>
+    <string name="m_genres">Είδη</string>
+    <string name="m_unknown_genre">Άγνωστο είδος</string>
+    <string name="m_unknown_album">Άγνωστο άλμπουμ</string>
+    <string name="m_search_music">Αναζήτηση τραγουδιών, καλλιτεχνών, άλμπουμ</string>
+    <string name="m_no_matches">Κανένα αποτέλεσμα</string>
+    <string name="m_playback_channel">Χειριστήρια αναπαραγωγής</string>
+    <plurals name="m_n_songs">
+        <item quantity="one">%d τραγούδι</item>
+        <item quantity="other">%d τραγούδια</item>
+    </plurals>
 </resources>

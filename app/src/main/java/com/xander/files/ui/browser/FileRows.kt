@@ -104,7 +104,7 @@ fun FileListRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FileGridCell(entry: FileEntry, selected: Boolean, showExt: Boolean, thumbnails: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun FileGridCell(entry: FileEntry, selected: Boolean, showExt: Boolean, thumbnails: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, badge: String? = null) {
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
     Column(
         Modifier.padding(4.dp).clip(RoundedCornerShape(12.dp)).background(bg)
@@ -119,6 +119,8 @@ fun FileGridCell(entry: FileEntry, selected: Boolean, showExt: Boolean, thumbnai
                     loading = { CategoryIcon(cat, 56) }, error = { CategoryIcon(cat, 56) })
             } else CategoryIcon(cat, 56)
             if (selected) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopEnd).size(22.dp))
+            if (badge != null) Text(badge, style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.65f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
         }
         Text(entry.displayName(showExt), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(120.dp).padding(top = 6.dp))

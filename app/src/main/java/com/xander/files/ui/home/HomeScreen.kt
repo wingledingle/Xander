@@ -115,7 +115,7 @@ fun HomeScreen(onOpen: (FsPath) -> Unit, onOpenFile: (com.xander.files.domain.fs
                 stringResource(R.string.files_and_apps, fileCount, appCount) + if (index.running) " · " + stringResource(R.string.indexing) else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            CategoryGrid(stats, appCount, onOpen = { onRoute(Routes.library(it)) }, onApps = { onRoute(Routes.APPS) })
+            CategoryGrid(stats, appCount, onOpen = { onRoute(if (it == com.xander.files.data.index.LibraryKind.MUSIC) Routes.MUSIC else Routes.library(it)) }, onApps = { onRoute(Routes.APPS) })
             RecentStrip(recent, recentDays, vm::setRecentDays, onOpen = onOpenFile, onMore = { onRoute(Routes.library(com.xander.files.data.index.LibraryKind.RECENT)) })
 
             Text(stringResource(R.string.quick_access), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))

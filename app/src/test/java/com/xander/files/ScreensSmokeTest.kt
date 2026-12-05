@@ -66,6 +66,23 @@ class ScreensSmokeTest {
         waitFor(desc = "controls back") { text("Playback speed") }
     }
 
+    @Test fun musicLibraryHasCategoriesSearchSortAndVolume() {
+        // Robolectric can't host the media session service; the screens must still work without it.
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app).declareComponentUnbindable(android.content.ComponentName(app, com.xander.files.data.music.PlaybackService::class.java))
+        launch("music")
+        waitFor(desc = "music tabs") { text("Songs") && text("Genres") }
+        for (t in listOf("Artists", "Albums", "Folders", "Playlists")) assertTrue("missing tab $t", text(t))
+        rule.onNodeWithContentDescription("Sort", useUnmergedTree = true).performClick()
+        waitFor(desc = "sort menu") { text("Recently changed") || text("Length") }
+        rule.onAllNodesWithText("Length", useUnmergedTree = true).onFirst().performClick()
+        rule.onNodeWithContentDescription("Search", useUnmergedTree = true).performClick()
+        waitFor(desc = "search field") { text("Search songs, artists, albums") }
+        scenario?.close()
+        launch("nowplaying")
+        waitFor(desc = "volume control") { desc("Volume") }
+    }
+
     @Test fun analyzerListsAllFilesAndUnreadableFolders() {
         val root = Environment.getExternalStorageDirectory()
         File(root, "Pictures/trip").mkdirs(); File(root, "Pictures/trip/beach-sunset.jpg").writeBytes(ByteArray(5000))

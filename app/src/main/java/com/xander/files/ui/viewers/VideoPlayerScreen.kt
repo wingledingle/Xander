@@ -100,11 +100,23 @@ class VideoPlayerViewModel @Inject constructor(
     val error = MutableStateFlow<String?>(null)
     val title = MutableStateFlow(start.name)
 
+    // Pause/play from the notification shade and lock screen while a video plays.
+    private val controls = com.xander.files.data.media.MediaControls(context, "video", 4320,
+        onPlay = { player.play() }, onPause = { player.pause() }, onNext = { player.seekToNextMediaItem() }, onPrevious = { player.seekToPrevious() })
+    private var controlsShown = false
+    private fun showControls() {
+        if (!player.isPlaying && !controlsShown) return
+        controlsShown = true
+        controls.show(title.value.ifEmpty { start.name }, null, player.isPlaying)
+    }
+
     init {
         player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = showControls()
             override fun onPlayerError(e: PlaybackException) { error.value = e.localizedMessage }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 title.value = item?.mediaMetadata?.title?.toString() ?: ""
+                showControls()
                 // Restore the resume point of the newly selected item.
                 val p = item?.localConfiguration?.uri?.let(FsUri::parse) ?: return
                 viewModelScope.launch { media.position(p).takeIf { it > 0 }?.let { player.seekTo(it) } }
@@ -181,6 +193,6 @@ class VideoPlayerViewModel @Inject constructor(
         }
     }
 
-    override fun onCleared() { savePosition(); player.release() }
+    override fun onCleared() { savePosition(); controls.release(); player.release() }
 }
 

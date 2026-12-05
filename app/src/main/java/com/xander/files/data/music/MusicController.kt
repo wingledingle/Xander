@@ -39,6 +39,13 @@ class MusicController @Inject constructor(
     /** Whether music takes audio focus (pauses other apps, and is paused by calls). Off = plays alongside them. */
     val focus = MutableStateFlow(audioFocus(context))
     fun setAudioFocus(on: Boolean) { prefs(context).edit().putBoolean(KEY_FOCUS, on).apply(); focus.value = on }
+    /** Music volume inside the app (0..1), separate from the phone's media volume and from each sound layer's. */
+    val volume = MutableStateFlow(prefs(context).getFloat(KEY_VOLUME, 1f))
+    fun setVolume(v: Float) {
+        val x = v.coerceIn(0f, 1f); volume.value = x
+        prefs(context).edit().putFloat(KEY_VOLUME, x).apply()
+        scope.launch(kotlinx.coroutines.Dispatchers.Main) { ctrl().volume = x }
+    }
     private val _state = MutableStateFlow(NowPlaying())
     val state: StateFlow<NowPlaying> = _state
 
@@ -103,6 +110,7 @@ class MusicController @Inject constructor(
 
     companion object {
         const val KEY_FOCUS = "audio_focus"
+        const val KEY_VOLUME = "volume"
         fun prefs(c: Context): android.content.SharedPreferences = c.getSharedPreferences("music", Context.MODE_PRIVATE)
         fun audioFocus(c: Context) = prefs(c).getBoolean(KEY_FOCUS, true)
     }
