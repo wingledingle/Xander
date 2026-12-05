@@ -1,0 +1,47 @@
+SHORT DESCRIPTION (max 80 characters)
+File manager with music player, network drives, storage cleanup and app tools
+
+FULL DESCRIPTION (max 4000 characters)
+Xander Files is a file manager for your phone and tablet that keeps everything on your device. No account, no tracking.
+
+FILES
+• Browse internal storage, SD cards and USB drives in list or grid view, with tabs and a two-pane view on tablets
+• Copy, move, rename, batch rename and delete, with a background transfer queue you can pause and resume
+• Recycle bin, so deleted files can be restored
+• Fast search across all your storage, filtered by type, size and date
+• Reach Android/data and Android/obb with Shizuku or root (both optional)
+
+STORAGE CLEANUP
+• See what is using your space: biggest files, folders and apps
+• Find duplicate files and archives you have already extracted
+• Clear app caches in one tap (with Shizuku or root)
+
+MUSIC AND VIDEO
+• Music library organised by songs, artists, albums, genres and folders, with search and sorting
+• Playlists, queue, shuffle, repeat and a volume control
+• Play extra sounds on top of your music, each with its own volume
+• Video player with subtitles, playback speed, picture-in-picture and resume
+• Pause and play from the notification shade and lock screen
+• Cast videos, photos and music to Chromecast and Google TV
+
+VIEWERS
+• Photos with zoom, slideshow and photo details
+• PDF, Word, Excel and PowerPoint files, EPUB books, and a text and code editor
+
+ARCHIVES AND PRIVACY
+• Open ZIP, 7z, TAR, GZ, BZ2 and XZ archives like folders; create ZIP and 7z
+• Encrypt files with a password (AES-256)
+• App lock with PIN or fingerprint
+• Finds sensitive photos on your device so you can move them to a private folder; checked entirely on your phone
+
+NETWORK
+• Windows shares (SMB), FTP, SFTP, WebDAV and NFS
+• MEGA and Nextcloud cloud storage
+• Open your phone's files from a computer over Wi-Fi (built-in FTP and web server)
+• Send files over Bluetooth
+
+APPS
+• App manager: sizes, back up APKs, uninstall
+• Install APK, APKS, XAPK and APKM files
+
+Available in English, Arabic, German, Spanish, French, Greek, Italian, Portuguese and Russian.
