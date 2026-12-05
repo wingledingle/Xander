@@ -39,7 +39,7 @@ android {
         // -Pxander.abi=arm64-v8a builds a single-ABI APK for sideloading onto one phone.
         ndk { abiFilters += cfg("xander.abi").ifBlank { null }?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         applicationId = "com.xander.files"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
         versionCode = buildNumber
         versionName = "${buildInfo.getProperty("version")} build $buildNumber"
