@@ -38,7 +38,7 @@ android {
         // TensorFlow Lite ships native code; skip 32-bit x86 (emulators only) to keep the APK smaller.
         // -Pxander.abi=arm64-v8a builds a single-ABI APK for sideloading onto one phone.
         ndk { abiFilters += cfg("xander.abi").ifBlank { null }?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
-        applicationId = "com.xander.files"
+        applicationId = "com.xander.myapp"
         minSdk = 24
         targetSdk = 36
         versionCode = buildNumber
