@@ -91,9 +91,7 @@ class ServersTest {
         http.newCall(Request.Builder().url("$base/docs/?delete=up1.txt").header("Authorization", auth).post(ByteArray(0).toRequestBody()).build()).execute().use { assertEquals(200, it.code) }
         assertEquals(null, mem.read("/share/docs/up1.txt"))
     }
-}
 
-class MediaStreamServerTest {
     @Test fun httpFolderDownloadsAsOneZip() {
         mem.put("/share/docs/sub/b.jpg", "picture")
         val r = OkHttpClient().newCall(Request.Builder().url("http://127.0.0.1:${web.port}/docs/?zip").header("Authorization", Credentials.basic("u", "p")).build()).execute()
@@ -103,7 +101,9 @@ class MediaStreamServerTest {
         java.util.zip.ZipInputStream(r.body!!.byteStream()).use { z -> while (true) { val e = z.nextEntry ?: break; if (!e.isDirectory) got[e.name] = z.readBytes().decodeToString() } }
         assertEquals(mapOf("a.txt" to "hello world", "sub/b.jpg" to "picture"), got)
     }
+}
 
+class MediaStreamServerTest {
     @Test fun srtConvertsToVtt() {
         val vtt = com.xander.files.data.cast.MediaStreamServer.srtToVtt("﻿1\r\n00:00:01,500 --> 00:00:03,250\r\nHi\r\n")
         assertEquals("WEBVTT\n\n1\n00:00:01.500 --> 00:00:03.250\nHi\n", vtt)
