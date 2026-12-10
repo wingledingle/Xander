@@ -806,4 +806,5 @@
         <item quantity="one">%d titre</item>
         <item quantity="other">%d titres</item>
     </plurals>
+    <string name="move_all_private">Tout déplacer vers le dossier privé</string>
 </resources>

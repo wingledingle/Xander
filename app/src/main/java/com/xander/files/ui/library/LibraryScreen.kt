@@ -179,6 +179,9 @@ class LibraryViewModel @Inject constructor(
         raw = raw.filter { it.path !in selection.value }; clear(); apply()
     }
 
+    /** Adult list: one tap moves every listed file into "Xander Private", ready to copy off the phone as a single folder. */
+    fun moveAllToPrivate() { if (items.value.isEmpty()) return; selectAll(); moveToPrivate() }
+
     fun share() = viewModelScope.launch { runCatching { events.send(actions.shareIntent(selected())) } }
 
     fun delete(permanent: Boolean) = viewModelScope.launch {
@@ -229,6 +232,7 @@ fun LibraryScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Librar
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
             title = { Text(stringResource(libraryTitle(vm.kind)) + if (items.isNotEmpty()) " (${items.size})" else "") },
             actions = {
+                if (vm.kind == LibraryKind.ADULT && items.isNotEmpty()) IconButton(onClick = vm::moveAllToPrivate) { Icon(Icons.Filled.VisibilityOff, stringResource(R.string.move_all_private)) }
                 IconButton(onClick = vm::toggleGrid) { Icon(if (grid) Icons.Filled.ViewList else Icons.Filled.GridView, stringResource(R.string.view_mode)) }
                 Box {
                     IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort)) }

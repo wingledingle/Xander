@@ -812,4 +812,5 @@
         <item quantity="many">%d треков</item>
         <item quantity="other">%d трека</item>
     </plurals>
+    <string name="move_all_private">Переместить все в личную папку</string>
 </resources>

@@ -804,4 +804,5 @@
         <item quantity="one">%d τραγούδι</item>
         <item quantity="other">%d τραγούδια</item>
     </plurals>
+    <string name="move_all_private">Μετακίνηση όλων στον ιδιωτικό φάκελο</string>
 </resources>

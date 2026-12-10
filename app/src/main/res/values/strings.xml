@@ -808,4 +808,5 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <string name="move_all_private">Move all to private folder</string>
 </resources>

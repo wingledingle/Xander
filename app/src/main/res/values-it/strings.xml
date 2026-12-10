@@ -806,4 +806,5 @@
         <item quantity="one">%d brano</item>
         <item quantity="other">%d brani</item>
     </plurals>
+    <string name="move_all_private">Sposta tutto nella cartella privata</string>
 </resources>

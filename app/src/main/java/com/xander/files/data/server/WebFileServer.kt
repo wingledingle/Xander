@@ -44,7 +44,8 @@ class WebFileServer(
                     if (r.query.containsKey("delete") || r.query.containsKey("mkdir") || r.query.containsKey("rename")) return HttpResponse.text(405, "Use POST")
                     val e = fs.stat(p)
                     if (e.isDirectory) {
-                        if (!r.path.endsWith("/")) HttpResponse(301, linkedMapOf("Location" to href(v) + "/"), 0)
+                        if (r.query.containsKey("zip")) zip(r, e)
+                        else if (!r.path.endsWith("/")) HttpResponse(301, linkedMapOf("Location" to href(v) + "/"), 0)
                         else HttpResponse.html(listing(v, fs.list(p)))
                     } else download(r, e)
                 }
@@ -108,6 +109,35 @@ class WebFileServer(
         }
     }
 
+    /** Whole folder (subfolders included) as one ZIP, streamed so size isn't limited by memory. Media is already compressed: stored, not deflated. */
+    private fun zip(r: HttpRequest, dir: FileEntry): HttpResponse {
+        val name = (dir.name.ifEmpty { "Xander Files" }) + ".zip"
+        val headers = linkedMapOf("Content-Type" to "application/zip",
+            "Content-Disposition" to "attachment; filename*=UTF-8''" + URLEncoder.encode(name, "UTF-8").replace("+", "%20"))
+        if (r.method == "HEAD") return HttpResponse(200, headers, -1)
+        val fs = root.provider
+        return HttpResponse(200, headers) { out ->
+            java.util.zip.ZipOutputStream(out).use { z ->
+                z.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+                kotlinx.coroutines.runBlocking {
+                    suspend fun add(d: FileEntry, prefix: String) {
+                        for (e in fs.list(d.path)) {
+                            val n = prefix + e.name
+                            if (e.isDirectory) { z.putNextEntry(java.util.zip.ZipEntry("$n/")); z.closeEntry(); add(e, "$n/") }
+                            else {
+                                z.putNextEntry(java.util.zip.ZipEntry(n).apply { time = e.lastModified })
+                                fs.openInput(e.path, 0).use { it.copyTo(z, 64 * 1024) }
+                                z.closeEntry()
+                            }
+                        }
+                    }
+                    add(dir, "")
+                }
+                z.finish()
+            }
+        }
+    }
+
     private fun safeName(n: String): String {
         val s = n.replace('/', '_').replace('\\', '_').trim()
         if (s.isEmpty() || s == "." || s == "..") throw FsException.Generic("Invalid name")
@@ -130,18 +160,19 @@ class WebFileServer(
             val link = href(FsPath0.norm("$v/${e.name}")) + if (e.isDirectory) "/" else ""
             rows.append("<tr><td>${if (e.isDirectory) "📁" else "📄"} <a href=\"$link\">${esc(e.name)}</a></td>")
                 .append("<td class=r>${if (e.isDirectory) "" else human(e.size)}</td><td>${esc(df.format(Date(e.lastModified)))}</td><td class=r>")
-            if (!e.isDirectory) rows.append("<a href=\"$link?dl\" title=Download>⬇</a> ")
+            rows.append(if (e.isDirectory) "<a href=\"$link?zip\" title=\"Download as ZIP\">⬇</a> " else "<a href=\"$link?dl\" title=Download>⬇</a> ")
             if (!root.readOnly) rows.append("<button onclick=\"ren('${esc(js(e.name))}')\" title=Rename>✎</button> <button onclick=\"del('${esc(js(e.name))}')\" title=Delete>🗑</button>")
             rows.append("</td></tr>")
         }
-        val tools = if (root.readOnly) "" else """
+        val zipAll = "<p><a class=btn href=\"?zip\">⬇ Download this folder as ZIP</a></p>"
+        val tools = zipAll + if (root.readOnly) "" else """
             <form method=post enctype=multipart/form-data id=up><input type=file name=f multiple onchange="up.submit()"><button type=button onclick="mk()">New folder</button></form>
             <p class=hint>Tip: drag files onto this page to upload them here.</p>"""
         return """<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Xander Files – ${esc(v)}</title>
 <style>body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1b1c1e}header{background:#2f5bd3;color:#fff;padding:14px 18px;font-size:18px}
 header a{color:#fff}main{padding:12px 18px}table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px}td{padding:8px;border-bottom:1px solid #eee}
 .r{text-align:right;white-space:nowrap}a{color:#2f5bd3;text-decoration:none}button{border:0;background:none;cursor:pointer;font-size:15px}
-form{margin:10px 0}.hint{color:#777;font-size:13px}@media(prefers-color-scheme:dark){body{background:#121316;color:#e3e3e6}table{background:#1d1e22}td{border-color:#2a2b30}a{color:#9db4ff}}</style></head>
+form{margin:10px 0}.btn{display:inline-block;background:#2f5bd3;color:#fff;padding:8px 14px;border-radius:6px}.hint{color:#777;font-size:13px}@media(prefers-color-scheme:dark){body{background:#121316;color:#e3e3e6}table{background:#1d1e22}td{border-color:#2a2b30}a{color:#9db4ff}}</style></head>
 <body><header>Xander Files — $crumbs</header><main>$tools<table>$rows</table></main>
 <script>
 function post(q){fetch(location.pathname+'?'+q,{method:'POST'}).then(function(r){if(r.ok)location.reload();else r.text().then(alert)})}

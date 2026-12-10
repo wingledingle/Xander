@@ -820,4 +820,5 @@
         <item quantity="many">%d أغنية</item>
         <item quantity="other">%d أغنية</item>
     </plurals>
+    <string name="move_all_private">نقل الكل إلى المجلد الخاص</string>
 </resources>

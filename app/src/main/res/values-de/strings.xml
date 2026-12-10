@@ -804,4 +804,5 @@
         <item quantity="one">%d Titel</item>
         <item quantity="other">%d Titel</item>
     </plurals>
+    <string name="move_all_private">Alle in privaten Ordner verschieben</string>
 </resources>
