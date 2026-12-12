@@ -31,6 +31,8 @@ android {
     namespace = "app.quinten.standalone"
     compileSdk = 36
     defaultConfig {
+        // Launcher name; -Pxander.label="Dingo Reader" (or "dingobeats") builds a renamed copy with the same package.
+        manifestPlaceholders["appLabel"] = providers.gradleProperty("xander.label").orNull ?: "@string/quinten_app_name"
         applicationId = "app.quinten"
         minSdk = 26
         targetSdk = 36

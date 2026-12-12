@@ -32,6 +32,8 @@ android {
     namespace = "dev.groovesmith.studio"
     compileSdk = 36
     defaultConfig {
+        // Launcher name; -Pxander.label="Dingo Reader" (or "dingobeats") builds a renamed copy with the same package.
+        manifestPlaceholders["appLabel"] = providers.gradleProperty("xander.label").orNull ?: "@string/app_name"
         applicationId = "dev.groovesmith.studio"
         minSdk = 26
         targetSdk = 36

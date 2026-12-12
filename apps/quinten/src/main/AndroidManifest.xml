@@ -6,7 +6,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="@string/quinten_app_name"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
@@ -15,7 +15,7 @@
             android:name="app.quinten.MainActivity"
             android:exported="true"
             tools:replace="android:exported,android:label"
-            android:label="@string/quinten_app_name"
+            android:label="${appLabel}"
             tools:remove="android:taskAffinity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

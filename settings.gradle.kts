@@ -15,7 +15,11 @@ dependencyResolutionManagement {
         maven("https://jitpack.io")
     }
     // Quinten (quinten/) keeps its own library list, aligned with Xander's versions.
-    versionCatalogs { create("qlibs") { from(files("quinten/libs.versions.toml")) } }
+    versionCatalogs { create("qlibs") {
+        from(files("quinten/libs.versions.toml"))
+        // JitPack has no artifacts for Tesseract4Android 4.9.0 (its build failed there); 4.8.0 is the newest that resolves.
+        version("tesseract", "4.8.0")
+    } }
 }
 rootProject.name = "XanderFiles"
 include(":app")
