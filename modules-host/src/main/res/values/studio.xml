@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Folder name for Studio clips (Movies/<name>/Clips). A renamed build (e.g. dingobeats) overrides it with resValue. -->
+    <string name="studio_brand" translatable="false">Groovesmith</string>
+</resources>

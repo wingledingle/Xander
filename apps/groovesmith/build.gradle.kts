@@ -19,6 +19,21 @@ val localProps = Properties().apply {
 fun cfg(key: String): String =
     (localProps.getProperty(key) ?: providers.gradleProperty(key).orNull ?: System.getenv(key.replace('.', '_').uppercase()) ?: "")
 
+// -Pxander.label=<name> builds a renamed copy: launcher name, Studio title/About text, error text and save folders.
+val label: String? = providers.gradleProperty("xander.label").orNull
+val brandedWww = layout.buildDirectory.dir("branded-www")
+if (label != null) {
+    val brandWww = tasks.register<Sync>("brandWww") {
+        from(rootProject.file("modules-web/www"))
+        into(brandedWww)
+        inputs.property("label", label)
+        filesMatching(listOf("modules/studio/**/*.js", "modules/studio/**/*.html")) {
+            filter { line -> line.replace("Groovesmith Studio", label).replace("'Groovesmith/", "'$label/").replace("Not a Groovesmith project", "Not a $label project") }
+        }
+    }
+    tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") || it.name.contains("LintVital") || it.name.startsWith("generate") && it.name.endsWith("LintModel") }.configureEach { dependsOn(brandWww) }
+}
+
 android {
     // Release signing with your upload key, from local.properties (never committed) or the environment:
     //   xander.keystore=/path/upload.jks  xander.keystorePassword=...  xander.keyAlias=...  xander.keyPassword=...
@@ -33,7 +48,8 @@ android {
     compileSdk = 36
     defaultConfig {
         // Launcher name; -Pxander.label="Dingo Reader" (or "dingobeats") builds a renamed copy with the same package.
-        manifestPlaceholders["appLabel"] = providers.gradleProperty("xander.label").orNull ?: "@string/app_name"
+        manifestPlaceholders["appLabel"] = label ?: "@string/app_name"
+        if (label != null) resValue("string", "studio_brand", label)
         applicationId = "dev.groovesmith.studio"
         minSdk = 26
         targetSdk = 36
@@ -41,7 +57,7 @@ android {
         versionName = "${buildInfo.getProperty("version")} build $buildNumber"
     }
     // Only the Studio and the shared bridge script; the other web modules belong to Xander.
-    sourceSets["main"].assets.srcDir(rootProject.file("modules-web/www"))
+    sourceSets["main"].assets.srcDir(if (label == null) rootProject.file("modules-web/www") else brandedWww)
     androidResources { ignoreAssetsPatterns += listOf("model3d", "quicklook") }
     buildTypes {
         release {

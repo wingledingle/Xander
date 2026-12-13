@@ -183,13 +183,13 @@ class StudioVideo(private val context: Context, private val storage: HostStorage
         view.setLayerPaint(android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(m) })
     }
 
-    /** Renders [startSec]..[endSec] of the open video with the current FX to an MP4 in Movies/Groovesmith/Clips. */
+    /** Renders [startSec]..[endSec] of the open video with the current FX to an MP4 in Movies/<studio_brand>/Clips. */
     fun export(name: String, startSec: Double, endSec: Double, done: (JSONObject?, String?) -> Unit) = main.post {
         val f = file ?: return@post done(null, "No video open")
         val uri = uriOf(f)
         if (uri.scheme != "file" && uri.scheme != "content") return@post done(null, "Clip export works for videos stored on the phone")
         val dir = listOfNotNull(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), context.getExternalFilesDir(Environment.DIRECTORY_MOVIES))
-            .map { File(it, "Groovesmith/Clips") }.firstOrNull { it.isDirectory || it.mkdirs() } ?: return@post done(null, "No folder to save into")
+            .map { File(it, "$brand/Clips") }.firstOrNull { it.isDirectory || it.mkdirs() } ?: return@post done(null, "No folder to save into")
         val safe = name.replace(Regex("[^\\w\\- ]+"), "").trim().replace(Regex("\\s+"), "-").ifEmpty { "clip" }
         val out = generateSequence(0) { it + 1 }.map { File(dir, if (it == 0) "$safe.mp4" else "$safe-$it.mp4") }.first { !it.exists() }
         val item = MediaItem.Builder().setUri(uri).setClippingConfiguration(
@@ -207,13 +207,15 @@ class StudioVideo(private val context: Context, private val storage: HostStorage
         }).build().start(edited, out.absolutePath)
     }
 
+    private val brand get() = context.getString(com.xander.moduleshost.R.string.studio_brand)
+
     private fun publish(f: File): String? {
         if (android.os.Build.VERSION.SDK_INT < 29) return null
         val cr = context.contentResolver
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, f.name)
             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Movies/Groovesmith/Clips")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Movies/$brand/Clips")
         }
         val uri = runCatching { cr.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) }.getOrNull() ?: return null
         return runCatching { cr.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; f.delete(); uri.toString() }
