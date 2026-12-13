@@ -81,6 +81,9 @@ interface BookDocument : Closeable {
     /** Renders an original page (fixed-layout formats only). [targetWidth] is a hint in pixels. */
     fun originalPage(page: Int, targetWidth: Int): ImageData? = null
 
+    /** Size of an original page in points (aspect ratio is what matters), so it can be laid out without rendering it. */
+    fun originalPageSize(page: Int): Pair<Int, Int>? = null
+
     /** Maps an original page to the chapter/unit containing it, for page based formats. */
     fun locatorForOriginalPage(page: Int): Locator? = null
 

@@ -358,6 +358,16 @@ class ReaderView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         val pos = currentPosition
         listener?.onPositionChanged(pos, c.progressOf(pos))
         c.prefetchAround(pos.chapter)
+        // Full-page images (original pages, scanned pages): draw the next few before they scroll into view.
+        var budget = 3
+        for (ch in pos.chapter..pos.chapter + 2) {
+            val chapter = c.chapter(ch) ?: continue
+            for (b in chapter.blocks.indices) {
+                val l = (chapter.blocks[b] as? ImageBlock)?.takeIf { it.fullPage }?.let { c.layout(ch, b) as? BlockLayout.Image } ?: continue
+                c.bitmap(l.block.resource, l.width)
+                if (--budget == 0) return
+            }
+        }
     }
 
     private fun onContentChanged() {

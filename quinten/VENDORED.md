@@ -15,6 +15,9 @@ Changes from upstream:
 - **Read-ahead**: the reader keeps four sections ahead (about a dozen PDF pages) and one behind loaded, instead of two
   ahead, and cache trimming never drops that window. Test: `android/render/src/test/.../ReadAheadTest.kt`.
 - Manual probe `android/pdf/src/test/.../EncryptedOpenProbe.kt` (PROBE_PDF=...): times opening a blank-password PDF.
+- **Original pages scrolling**: page blocks carry the page size (`BookDocument.originalPageSize`), so the reader no
+  longer renders a whole page on the UI thread just to lay it out; PdfRenderer drawing has its own lock instead of
+  waiting behind PdfBox text extraction; the next three full-page images are drawn ahead. Test: `OriginalPagesTest`.
 
 Known: `android/render` `NavigationTest.screenReaderScrollActionsTurnPages` fails here and also in the upstream
 repo with its own toolchain (same numbers), so it predates this integration.

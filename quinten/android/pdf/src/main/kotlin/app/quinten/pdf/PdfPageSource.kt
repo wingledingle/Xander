@@ -46,6 +46,8 @@ class PdfPageSource(context: Context, private val file: File, password: String =
     private var pfd: ParcelFileDescriptor
     private val renderer: PdfRenderer?
     private val lock = Any()
+    /** PdfRenderer has its own lock, so drawing a page never waits behind PdfBox text extraction (seconds per page). */
+    private val renderLock = Any()
 
     init {
         if (!PDFBoxResourceLoader.isReady()) PDFBoxResourceLoader.init(context.applicationContext)
@@ -314,7 +316,7 @@ class PdfPageSource(context: Context, private val file: File, password: String =
 
     // ---------------- rendering ----------------
 
-    override fun render(page: Int, targetWidth: Int): ImageData? = synchronized(lock) {
+    override fun render(page: Int, targetWidth: Int): ImageData? = synchronized(renderLock) {
         val r = renderer ?: return null
         try {
             r.openPage(page).use { p ->
@@ -328,11 +330,11 @@ class PdfPageSource(context: Context, private val file: File, password: String =
         } catch (_: Exception) { null }
     }
 
-    override fun renderRegion(page: Int, box: Box, targetWidth: Int): ImageData? = synchronized(lock) {
+    override fun renderRegion(page: Int, box: Box, targetWidth: Int): ImageData? {
         val r = renderer ?: return null
-        try {
+        val (pw, _) = try { pageSize(page) } catch (_: Exception) { return null }
+        return synchronized(renderLock) { try {
             r.openPage(page).use { p ->
-                val (pw, _) = pageBox(doc.getPage(page))
                 // PdfRenderer page units are points of the (rotated) page.
                 val unit = p.width / pw
                 val scale = targetWidth / (box.width * unit).coerceAtLeast(1f)
@@ -346,7 +348,7 @@ class PdfPageSource(context: Context, private val file: File, password: String =
                 p.render(bmp, null, m, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 ImageData.Platform(bmp, w, h)
             }
-        } catch (_: Exception) { null }
+        } catch (_: Exception) { null } }
     }
 
     override fun cover(): ImageData? = render(0, 480)
@@ -365,10 +367,10 @@ class PdfPageSource(context: Context, private val file: File, password: String =
     } catch (_: Throwable) { null }
 
     override fun close() {
-        synchronized(lock) {
+        synchronized(renderLock) { synchronized(lock) {
             try { renderer?.close() } catch (_: Exception) {}
             try { pfd.close() } catch (_: Exception) {}
             try { doc.close() } catch (_: Exception) {}
-        }
+        } }
     }
 }

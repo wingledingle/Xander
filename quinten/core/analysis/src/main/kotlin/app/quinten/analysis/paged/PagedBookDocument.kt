@@ -356,6 +356,8 @@ open class PagedBookDocument(
 
     override val originalPageCount: Int get() = source.pageCount
     override fun originalPage(page: Int, targetWidth: Int): ImageData? = source.render(page, targetWidth)
+    override fun originalPageSize(page: Int): Pair<Int, Int>? =
+        runCatching { source.pageSize(page) }.getOrNull()?.let { (w, h) -> w.toInt().coerceAtLeast(1) to h.toInt().coerceAtLeast(1) }
     override fun locatorForOriginalPage(page: Int) = Locator(chapterOfPage(page), page * PageReconstructor.UNIT_STRIDE, 0)
 
     override fun resolveLink(target: String): Locator? {
