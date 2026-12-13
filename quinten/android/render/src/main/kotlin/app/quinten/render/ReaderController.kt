@@ -179,16 +179,26 @@ class ReaderController(
     /** Synchronous load (used by search / TTS on a worker thread). */
     fun loadChapterBlocking(i: Int): Chapter = chapters[i] ?: document.loadChapter(i, clean)
 
-    private fun trimChapters(center: Int) {
+    private fun trimChapters(@Suppress("UNUSED_PARAMETER") loaded: Int) {
+        val center = readingAt
         if (chapters.size <= 10) return
-        chapters.keys.sortedByDescending { kotlin.math.abs(it - center) }.take(chapters.size - 8).forEach { chapters.remove(it) }
+        // Drop the farthest, but never the read-ahead window in front of the reader.
+        chapters.keys.filter { it !in center - 1..center + AHEAD }.sortedByDescending { kotlin.math.abs(it - center) }
+            .take(chapters.size - 8).forEach { chapters.remove(it) }
     }
 
-    /** Keeps two sections ahead and one behind ready, so page turns rarely wait. */
+    /** Section the reader is on (set by [prefetchAround]); cache trimming keeps the window around it. */
+    private var readingAt = 0
+
+    /**
+     * Keeps [AHEAD] sections ahead and one behind ready (nearest first), so page turns don't wait. A PDF section is
+     * about three pages, so this is roughly a dozen pages of buffer; the cache keeps up to ten sections.
+     */
     fun prefetchAround(c: Int) {
+        readingAt = c
         requestChapter(c + 1)
         if (c > 0) requestChapter(c - 1)
-        requestChapter(c + 2)
+        for (k in 2..AHEAD) requestChapter(c + k)
     }
 
     // ---------------- layout ----------------
@@ -467,3 +477,6 @@ class ReaderController(
         try { document.close() } catch (_: Exception) {}
     }
 }
+
+/** Sections kept ready in front of the reader. */
+private const val AHEAD = 4

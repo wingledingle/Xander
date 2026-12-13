@@ -12,6 +12,9 @@ Changes from upstream:
   file it could not read. A rescan only lists folders whose date changed and never reopens rejected files that
   are unchanged; new books are still found. "Full rescan" (library menu) re-examines everything, and so does
   the first scan each week. Tests: `android/data/src/test/.../IncrementalScanTest.kt`.
+- **Read-ahead**: the reader keeps four sections ahead (about a dozen PDF pages) and one behind loaded, instead of two
+  ahead, and cache trimming never drops that window. Test: `android/render/src/test/.../ReadAheadTest.kt`.
+- Manual probe `android/pdf/src/test/.../EncryptedOpenProbe.kt` (PROBE_PDF=...): times opening a blank-password PDF.
 
 Known: `android/render` `NavigationTest.screenReaderScrollActionsTurnPages` fails here and also in the upstream
 repo with its own toolchain (same numbers), so it predates this integration.
