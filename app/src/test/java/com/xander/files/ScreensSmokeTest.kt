@@ -51,6 +51,22 @@ class ScreensSmokeTest {
     private fun text(t: String) = rule.onAllNodesWithText(t, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun desc(d: String) = rule.onAllNodesWithContentDescription(d, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    /** App manager lists installed apps instead of sitting on a spinner (sizes are filled in afterwards). */
+    @Test fun appManagerListsInstalledApps() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val pkg = android.content.pm.PackageInfo().apply {
+            packageName = "org.example.notes"; versionName = "2.1"
+            applicationInfo = android.content.pm.ApplicationInfo().apply {
+                packageName = "org.example.notes"; nonLocalizedLabel = "Example Notes"
+                sourceDir = File(ctx.cacheDir, "notes.apk").apply { writeBytes(ByteArray(1024)) }.path
+            }
+        }
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).installPackage(pkg)
+        launch("apps")
+        waitFor(desc = "installed app row") { text("Example Notes") }
+        assertTrue(text("2.1"))
+    }
+
     @Test fun videoPlayerShowsControlsAndLockWorks() {
         val clip = File(Environment.getExternalStorageDirectory(), "Movies/holiday clip.mp4").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(2048)) }
         launch("video?path=" + android.net.Uri.encode(FsPath.local(clip.path).toString()))

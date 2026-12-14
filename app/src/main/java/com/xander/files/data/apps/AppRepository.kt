@@ -18,6 +18,8 @@ import com.xander.files.domain.fs.FileSystemRegistry
 import com.xander.files.domain.fs.FsPath
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.zip.ZipEntry
@@ -55,29 +57,41 @@ class AppRepository @Inject constructor(
         val flags = PackageManager.GET_META_DATA
         val pkgs: List<PackageInfo> = if (Build.VERSION.SDK_INT >= 33) pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags.toLong()))
             else @Suppress("DEPRECATION") pm.getInstalledPackages(flags)
-        val stats = if (Build.VERSION.SDK_INT >= 26 && hasUsageAccess()) context.getSystemService(StorageStatsManager::class.java) else null
         pkgs.mapNotNull { p ->
             val ai = p.applicationInfo ?: return@mapNotNull null
             val splits = ai.splitSourceDirs?.toList().orEmpty()
             val apkSize = (listOf(ai.sourceDir) + splits).sumOf { File(it).length() }
-            val total = stats?.let { s ->
-                runCatching {
-                    val st = s.queryStatsForPackage(StorageManager.UUID_DEFAULT, p.packageName, Process.myUserHandle())
-                    st.appBytes + st.dataBytes // dataBytes already includes the cache
-                }.getOrNull()
-            }
             AppInfo(
                 packageName = p.packageName,
                 label = ai.loadLabel(pm).toString(),
                 versionName = p.versionName ?: "",
                 versionCode = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong(),
                 isSystem = ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
-                apkSize = apkSize, totalSize = total,
+                apkSize = apkSize, totalSize = null,
                 installed = p.firstInstallTime, updated = p.lastUpdateTime,
                 sourceDir = ai.sourceDir, splitDirs = splits, enabled = ai.enabled,
                 targetSdk = ai.targetSdkVersion, minSdk = if (Build.VERSION.SDK_INT >= 24) ai.minSdkVersion else 0,
             )
         }
+    }
+
+    /**
+     * Code + data size per app (needs usage access). One system call per app, so this runs after the list is shown,
+     * eight at a time: done one by one on the screen's first load it kept App manager on a spinner.
+     */
+    suspend fun sizes(packages: List<String>): Map<String, Long> = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < 26 || !hasUsageAccess()) return@withContext emptyMap()
+        val s = context.getSystemService(StorageStatsManager::class.java)
+        packages.chunked(((packages.size + 7) / 8).coerceAtLeast(1)).map { part ->
+            async {
+                part.mapNotNull { pkg ->
+                    runCatching {
+                        val st = s.queryStatsForPackage(StorageManager.UUID_DEFAULT, pkg, Process.myUserHandle())
+                        pkg to st.appBytes + st.dataBytes // dataBytes already includes the cache
+                    }.getOrNull()
+                }
+            }
+        }.awaitAll().flatten().toMap()
     }
 
     fun icon(packageName: String, size: Int = 96): Bitmap? = runCatching { pm.getApplicationIcon(packageName).toBitmap(size, size) }.getOrNull()

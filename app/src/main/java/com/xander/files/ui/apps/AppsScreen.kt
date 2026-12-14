@@ -110,7 +110,19 @@ class AppsViewModel @Inject constructor(
 
     init { reload() }
 
-    fun reload() = viewModelScope.launch { loading.value = true; all.value = repo.list(); loading.value = false }
+    fun reload() = viewModelScope.launch {
+        loading.value = true
+        try {
+            val apps = repo.list()
+            all.value = apps
+            loading.value = false
+            val sizes = repo.sizes(apps.map { it.packageName })
+            if (sizes.isNotEmpty()) all.value = all.value.map { a -> sizes[a.packageName]?.let { a.copy(totalSize = it) } ?: a }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            events.send(e.message ?: L.s(R.string.m_failed))
+        } finally { loading.value = false }
+    }
 
     fun toggle(pkg: String) { selection.value = selection.value.let { if (pkg in it) it - pkg else it + pkg } }
     fun selectAll() { selection.value = visible.value.map { it.packageName }.toSet() }
