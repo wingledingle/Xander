@@ -47,6 +47,15 @@ class PlaybackService : MediaSessionService() {
             })
             .build()
         MusicController.prefs(this).registerOnSharedPreferenceChangeListener(focusListener)
+        // The picked queue survives the app being closed: restore it (paused), and save it whenever it changes.
+        QueueStore.restore(this, player)
+        player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onEvents(p: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
+                if (events.containsAny(androidx.media3.common.Player.EVENT_TIMELINE_CHANGED, androidx.media3.common.Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        androidx.media3.common.Player.EVENT_IS_PLAYING_CHANGED, androidx.media3.common.Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        androidx.media3.common.Player.EVENT_REPEAT_MODE_CHANGED)) QueueStore.save(this@PlaybackService, p)
+            }
+        })
     }
 
     // The "Pause other audio" switch: with focus off, music plays alongside other apps instead of stopping them.
@@ -62,12 +71,13 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
+        p?.let { QueueStore.save(this, it) }
         if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
         MusicController.prefs(this).unregisterOnSharedPreferenceChangeListener(focusListener)
-        session?.run { player.release(); release() }
+        session?.run { QueueStore.save(this@PlaybackService, player); player.release(); release() }
         session = null
         super.onDestroy()
     }

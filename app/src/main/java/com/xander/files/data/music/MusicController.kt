@@ -72,11 +72,7 @@ class MusicController @Inject constructor(
         )
     }
 
-    fun item(path: FsPath, title: String, artist: String? = null, album: String? = null): MediaItem =
-        MediaItem.Builder().setMediaId(path.toString()).setUri(FsUri.of(path))
-            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(FsUri.of(path)).build())
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
-                .setArtworkUri(null).setIsPlayable(true).build()).build()
+    fun item(path: FsPath, title: String, artist: String? = null, album: String? = null): MediaItem = Companion.item(path, title, artist, album)
 
     fun songItem(s: Song) = item(s.fsPath, s.title, s.artist, s.album)
     fun fileItem(e: FileEntry) = item(e.path, e.name.substringBeforeLast('.'))
@@ -113,6 +109,11 @@ class MusicController @Inject constructor(
         const val KEY_VOLUME = "volume"
         fun prefs(c: Context): android.content.SharedPreferences = c.getSharedPreferences("music", Context.MODE_PRIVATE)
         fun audioFocus(c: Context) = prefs(c).getBoolean(KEY_FOCUS, true)
+        fun item(path: FsPath, title: String, artist: String? = null, album: String? = null): MediaItem =
+            MediaItem.Builder().setMediaId(path.toString()).setUri(FsUri.of(path))
+                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(FsUri.of(path)).build())
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
+                    .setArtworkUri(null).setIsPlayable(true).build()).build()
     }
 
     /** Ensures the state flow is live (e.g. when the music screen opens while the service already plays). */

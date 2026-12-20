@@ -813,4 +813,5 @@
         <item quantity="other">%d трека</item>
     </plurals>
     <string name="move_all_private">Переместить все в личную папку</string>
+    <string name="move_all_private_confirm">Переместить все файлы (%1$d) в папку \"Xander Private\"?</string>
 </resources>

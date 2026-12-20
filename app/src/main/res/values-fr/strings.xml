@@ -807,4 +807,5 @@
         <item quantity="other">%d titres</item>
     </plurals>
     <string name="move_all_private">Tout déplacer vers le dossier privé</string>
+    <string name="move_all_private_confirm">Déplacer les %1$d fichiers vers le dossier \"Xander Private\" ?</string>
 </resources>

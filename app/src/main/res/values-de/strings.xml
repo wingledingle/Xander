@@ -805,4 +805,5 @@
         <item quantity="other">%d Titel</item>
     </plurals>
     <string name="move_all_private">Alle in privaten Ordner verschieben</string>
+    <string name="move_all_private_confirm">Alle %1$d Dateien in den Ordner \"Xander Private\" verschieben?</string>
 </resources>

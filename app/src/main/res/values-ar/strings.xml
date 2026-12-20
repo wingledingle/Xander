@@ -821,4 +821,5 @@
         <item quantity="other">%d أغنية</item>
     </plurals>
     <string name="move_all_private">نقل الكل إلى المجلد الخاص</string>
+    <string name="move_all_private_confirm">نقل كل الملفات (%1$d) إلى مجلد \"Xander Private\"؟</string>
 </resources>

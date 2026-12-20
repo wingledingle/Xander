@@ -203,6 +203,7 @@ fun LibraryScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Librar
     val ctx = LocalContext.current
     var sortMenu by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var confirmMoveAll by remember { mutableStateOf(false) }
     var props by remember { mutableStateOf<List<FileEntry>?>(null) }
     LaunchedEffect(Unit) {
         vm.events.receiveAsFlow().collect { e ->
@@ -232,7 +233,7 @@ fun LibraryScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Librar
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
             title = { Text(stringResource(libraryTitle(vm.kind)) + if (items.isNotEmpty()) " (${items.size})" else "") },
             actions = {
-                if (vm.kind == LibraryKind.ADULT && items.isNotEmpty()) IconButton(onClick = vm::moveAllToPrivate) { Icon(Icons.Filled.VisibilityOff, stringResource(R.string.move_all_private)) }
+                if (vm.kind == LibraryKind.ADULT && items.isNotEmpty()) IconButton(onClick = { confirmMoveAll = true }) { Icon(Icons.Filled.VisibilityOff, stringResource(R.string.move_all_private)) }
                 IconButton(onClick = vm::toggleGrid) { Icon(if (grid) Icons.Filled.ViewList else Icons.Filled.GridView, stringResource(R.string.view_mode)) }
                 Box {
                     IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort)) }
@@ -284,6 +285,13 @@ fun LibraryScreen(onBack: () -> Unit, onOpenFolder: (FsPath) -> Unit, vm: Librar
     }
     if (deleting) DeleteDialog(vm.selected(), settings.recycleBinEnabled, onDismiss = { deleting = false }) { deleting = false; vm.delete(it) }
     props?.let { PropertiesDialog(it, onDismiss = { props = null }) }
+    if (confirmMoveAll) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmMoveAll = false },
+        title = { Text(stringResource(R.string.move_all_private)) },
+        text = { Text(stringResource(R.string.move_all_private_confirm, items.size)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmMoveAll = false; vm.moveAllToPrivate() }) { Text(stringResource(android.R.string.ok)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmMoveAll = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 private val Int.dp get() = androidx.compose.ui.unit.Dp(this.toFloat())

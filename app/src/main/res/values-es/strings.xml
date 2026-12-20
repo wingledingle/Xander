@@ -807,4 +807,5 @@
         <item quantity="other">%d canciones</item>
     </plurals>
     <string name="move_all_private">Mover todo a la carpeta privada</string>
+    <string name="move_all_private_confirm">¿Mover los %1$d archivos a la carpeta \"Xander Private\"?</string>
 </resources>
